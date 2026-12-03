@@ -10,8 +10,8 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
+import justfatlard.copper_golem_workers.program.Program;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
@@ -26,16 +26,12 @@ import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.pathfinder.Node;
-import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -56,13 +52,10 @@ public final class Sorting extends TransportItemsBetweenContainers {
 	private static final int HORIZONTAL_REACH = 32;
 	private static final int VERTICAL_REACH = 8;
 	/** How long a chest is held open, as vanilla does: its animations are timed to it. */
-	private static final int OPEN_TICKS = TARGET_INTERACTION_TIME;
+	static final int OPEN_TICKS = TARGET_INTERACTION_TIME;
 	private static final int COOLDOWN = 140;
 	/** Within this, a golem waits its turn at a chest somebody else has open. */
 	private static final double QUEUE_DISTANCE = 3.0;
-	/** How far round a chest a golem can work it: a block across, and down from the third row. */
-	private static final double REACH_ACROSS = 1.0;
-	private static final double REACH_UP = 1.5;
 	/** Long enough to walk anywhere in reach; past it, the chest is out of reach for now. */
 	private static final int WALK_GIVE_UP = 400;
 	/** How long an item with no home is left where it was put back. */
@@ -87,6 +80,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 	private final Consumer<PathfinderMob> onTravelling;
 	private final Predicate<TransportItemTarget> othersAtIt;
 
+	private final Runner runner;
 	private @Nullable Target target;
 	private @Nullable ContainerInteractionState showing;
 	private int openTicks;
@@ -104,6 +98,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 		this.animations = animations;
 		this.onTravelling = onTravelling;
 		this.othersAtIt = othersAtIt;
+		this.runner = new Runner(speed, animations, this);
 	}
 
 	@Override
@@ -125,6 +120,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 	@Override
 	protected void stop(ServerLevel level, PathfinderMob body, long timestamp) {
 		this.letGo(body);
+		this.runner.stop((CopperGolem) body);
 		if (body.getNavigation() instanceof GroundPathNavigation navigation) navigation.setCanPathToTargetsBelowSurface(false);
 	}
 
@@ -132,11 +128,26 @@ public final class Sorting extends TransportItemsBetweenContainers {
 	protected void tick(ServerLevel level, PathfinderMob body, long timestamp) {
 		CopperGolem golem = (CopperGolem) body;
 		long now = level.getGameTime();
+		// A golem with a program runs it, and sorts only when a step says to: then only what it holds.
+		Program program = Programs.programOf(golem);
+		if (program != null) {
+			if (!this.runner.isSorting()) {
+				if (this.target != null) this.letGo(body);
+				this.runner.tick(level, golem, program);
+				return;
+			}
+			if (golem.getMainHandItem().isEmpty()) {
+				this.letGo(body);
+				this.runner.sorted();
+				return;
+			}
+		}
 		if (this.target != null && !this.stillThere(level, golem, this.target)) this.letGo(body);
 		if (this.target == null) {
 			this.target = this.choose(level, golem, now);
 			if (this.target == null) {
-				body.getBrain().setMemory(MemoryModuleType.TRANSPORT_ITEMS_COOLDOWN_TICKS, COOLDOWN);
+				if (program != null) this.runner.sortFailed(level, golem);
+				else body.getBrain().setMemory(MemoryModuleType.TRANSPORT_ITEMS_COOLDOWN_TICKS, COOLDOWN);
 				return;
 			}
 			this.onTravelling.accept(body);
@@ -148,9 +159,9 @@ public final class Sorting extends TransportItemsBetweenContainers {
 			return;
 		}
 		boolean othersAtIt = this.othersAtIt.test(at.at());
-		if (this.inReach(level, golem, at, golem.getBoundingBox()) && this.seesAnySide(level, golem, at)) {
+		if (Hands.canWork(level, golem, at.pos(), at.at().state())) {
 			if (othersAtIt) {
-				stand(body);
+				Hands.stand(body);
 				return;
 			}
 			this.openTicks = 1;
@@ -159,7 +170,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 			return;
 		}
 		if (othersAtIt && body.position().closerThan(Vec3.atCenterOf(at.pos()), QUEUE_DISTANCE)) {
-			stand(body);
+			Hands.stand(body);
 			return;
 		}
 		BehaviorUtils.setWalkAndLookTargetMemories(body, at.pos(), this.speed, 0);
@@ -171,12 +182,12 @@ public final class Sorting extends TransportItemsBetweenContainers {
 
 	/** One tick at an open chest: look at it, stand still, play vanilla's animation, and at the end do it. */
 	private void keepOpen(ServerLevel level, CopperGolem golem, Target at, long now) {
-		if (!this.inReach(level, golem, at, golem.getBoundingBox().inflate(1.0))) {
+		if (!Hands.inReach(level, at.pos(), at.at().state(), golem.getBoundingBox().inflate(1.0))) {
 			this.letGo(golem);
 			return;
 		}
 		golem.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(at.pos()));
-		stand(golem);
+		Hands.stand(golem);
 		OnTargetReachedInteraction animation = this.showing == null ? null : this.animations.get(this.showing);
 		if (animation != null) animation.accept(golem, at.at(), this.openTicks);
 		if (this.openTicks++ < OPEN_TICKS) return;
@@ -329,47 +340,13 @@ public final class Sorting extends TransportItemsBetweenContainers {
 			TransportItemTarget at = TransportItemTarget.tryCreatePossibleTarget(c.blockEntity, level);
 			if (at == null) continue;
 			Target target = new Target(c.key, at, job);
-			if (this.canGetTo(level, golem, target)) {
+			if (Hands.canGetTo(level, golem, target.pos(), target.at().state())) {
 				this.walkTicks = 0;
 				return target;
 			}
 			this.passOver.put(c.key, now + PASS_OVER_FOR);
 		}
 		return null;
-	}
-
-	private boolean canGetTo(ServerLevel level, CopperGolem golem, Target target) {
-		if (this.inReach(level, golem, target, golem.getBoundingBox())) return true;
-		Path path = golem.getNavigation().createPath(target.pos(), 1);
-		if (path == null) return false;
-		Node end = path.getEndNode();
-		if (end == null) return false;
-		Vec3 feet = Vec3.atBottomCenterOf(end.asBlockPos());
-		AABB box = golem.getBoundingBox();
-		return this.inReach(level, golem, target, box.move(feet.subtract(golem.position())));
-	}
-
-	private boolean inReach(ServerLevel level, CopperGolem golem, Target target, AABB golemBox) {
-		BlockState state = target.at().state();
-		AABB shape = state.getCollisionShape(level, target.pos()).isEmpty()
-			? new AABB(0, 0, 0, 1, 1, 1) : state.getCollisionShape(level, target.pos()).bounds();
-		AABB reach = new AABB(shape.minX - REACH_ACROSS, shape.minY - REACH_UP, shape.minZ - REACH_ACROSS,
-			shape.maxX + REACH_ACROSS, shape.maxY + 0.5, shape.maxZ + REACH_ACROSS).move(target.pos());
-		return reach.intersects(golemBox);
-	}
-
-	/** Whether the golem's eyes see a face of the chest: it does not open one through a wall or floor. */
-	private boolean seesAnySide(ServerLevel level, CopperGolem golem, Target target) {
-		Vec3 eyes = golem.getEyePosition();
-		Vec3 center = Vec3.atCenterOf(target.pos());
-		for (Direction side : Direction.values()) {
-			Vec3 face = center.add(0.5 * side.getStepX(), 0.5 * side.getStepY(), 0.5 * side.getStepZ());
-			HitResult hit = level.clip(new ClipContext(eyes, face, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, golem));
-			if (hit.getType() == HitResult.Type.BLOCK && ((net.minecraft.world.phys.BlockHitResult) hit).getBlockPos().equals(target.pos())) {
-				return true;
-			}
-		}
-		return false;
 	}
 
 	private boolean stillThere(ServerLevel level, CopperGolem golem, Target target) {
@@ -419,6 +396,11 @@ public final class Sorting extends TransportItemsBetweenContainers {
 		return other.asLong() < pos.asLong() ? other : pos;
 	}
 
+	/** Drops whatever it was walking to or had open, for the runner when a run fails. */
+	void forgetTarget(CopperGolem golem) {
+		this.letGo(golem);
+	}
+
 	private void letGo(PathfinderMob body) {
 		Target at = this.target;
 		if (at != null && body instanceof CopperGolem golem) {
@@ -434,11 +416,5 @@ public final class Sorting extends TransportItemsBetweenContainers {
 		body.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
 	}
 
-	private static void stand(PathfinderMob body) {
-		body.getNavigation().stop();
-		body.setXxa(0F);
-		body.setYya(0F);
-		body.setSpeed(0F);
-		body.setDeltaMovement(0.0, body.getDeltaMovement().y, 0.0);
-	}
+
 }

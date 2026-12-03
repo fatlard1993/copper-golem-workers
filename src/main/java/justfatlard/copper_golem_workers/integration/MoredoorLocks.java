@@ -17,11 +17,20 @@ public final class MoredoorLocks {
 	private MoredoorLocks() {}
 
 	public static boolean refuses(ServerLevel level, @Nullable UUID owner, BlockPos pos, BlockState state) {
+		return refuses(level, owner, pos, state, DoorLocks.Use.OPEN);
+	}
+
+	/** Whether the lock keeps the owner from breaking it: never public, however open the handle. */
+	public static boolean refusesBreaking(ServerLevel level, @Nullable UUID owner, BlockPos pos, BlockState state) {
+		return refuses(level, owner, pos, state, DoorLocks.Use.ALTER);
+	}
+
+	private static boolean refuses(ServerLevel level, @Nullable UUID owner, BlockPos pos, BlockState state, DoorLocks.Use use) {
 		DoorLocks locks = DoorLocks.get(level);
 		for (BlockPos leaf : DoorBank.leavesOf(level, pos, state)) {
 			DoorLocks.Lock lock = locks.lockAt(leaf);
 			if (lock == null) continue;
-			if (owner == null ? !lock.isPublic() : !lock.permits(owner, DoorLocks.Use.OPEN)) return true;
+			if (owner == null ? use != DoorLocks.Use.OPEN || !lock.isPublic() : !lock.permits(owner, use)) return true;
 		}
 		return false;
 	}

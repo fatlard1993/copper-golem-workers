@@ -1,5 +1,7 @@
 package justfatlard.copper_golem_workers;
 
+import java.util.List;
+
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.registries.Registries;
@@ -28,11 +30,13 @@ public class Main implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		// What a golem keeps, registered before any world loads so saved golems read back.
+		List.of(Owners.OWNER, Ledger.LEDGER, Programs.PROGRAM);
 		Owners.register();
-		Ledger.register();
 		ServerLifecycleEvents.SERVER_STARTED.register(Likeness::rebuild);
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> Likeness.rebuild(server));
 		Access.register();
+		GolemCommand.register();
 		LOGGER.info("[{}] Copper golems at work", MOD_ID);
 	}
 }

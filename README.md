@@ -21,15 +21,48 @@ A golem opens what its owner may open, and nothing more:
 - A chest locked with [Chest Utils](https://github.com/fatlard1993/chest-utils) is sorted into by its owner's golems and their guests' golems, and nobody else's.
 - A door locked with [More Doors](https://github.com/fatlard1993/moredoor) opens for its owner's golems and their guests' golems. Without this, any mob walks through a locked door.
 - An operator's golem gets no operator's pass: it is a worker, not a key to every chest on the server.
-- A golem nobody owns opens only what is open to everyone.
+- A block glued with [Kragle](https://github.com/fatlard1993/kragle) is broken only by the golems of whoever glued it, and a locked chest or door only by golems whose owner may break it.
+- A golem nobody owns opens only what is open to everyone, and breaks nothing locked.
 
 ## For Datapacks
 
 Where a golem takes from and puts into are block tags: `copper-golem-workers-justfatlard:sources` (copper chests) and `copper-golem-workers-justfatlard:destinations` (chests and trapped chests). Add barrels, or anything else with an inventory.
 
-## Coming
+## Programs
 
-Golems you program by becoming one for a moment and showing it what to do: carrying between any containers, pressing buttons, flipping levers, breaking and placing blocks, set off by redstone. See [DESIGN.md](DESIGN.md).
+A golem can do more than sort. Give it a program and it runs that instead, step by step, round and round:
+
+```
+take #logs from nearest chest
+put any into 10 64 -3
+flip nearest lever
+break 4 64 7
+place 4 64 7
+press nearest #buttons
+wait 40
+sort
+```
+
+| Step | What it does |
+|---|---|
+| `take <item> from <where>` | Takes a whole stack from a container. Needs an empty hand |
+| `put <item> into <where>` | Puts what it holds into a container |
+| `press <where>` / `flip <where>` | Presses a button, flips a lever |
+| `break <where>` | Breaks a block as a copper pickaxe does: as slowly, and with drops only where a copper pickaxe gets them. What drops lands in its hand |
+| `place <where>` | Places the block it holds |
+| `walk to <where>` | Walks there, onto a pressure plate or just to be there |
+| `wait <ticks>` | Stands still |
+| `sort` | Files what it holds, as a sorting golem would |
+
+An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. For taking and putting, nearest means the nearest container that can do it. Bare names are Minecraft's.
+
+A step it cannot do stops the run: it puffs smoke, puts back whatever it was carrying, walks home and rests before starting over. Its owner can ask why with `/golem program`, which says which step stopped and what was wrong.
+
+### Typing It
+
+`/golem program set <steps>`, looking at your golem, with `;` between steps. `/golem program` shows it, and `/golem program clear` sets it sorting again.
+
+Steps are written down by exact position; change one to `nearest` to make it find its own. A program screen and redstone to set programs off are next: see [DESIGN.md](DESIGN.md).
 
 ## Installing
 

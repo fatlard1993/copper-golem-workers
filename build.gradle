@@ -45,9 +45,9 @@ def siblingJar = { String path, boolean compiledAgainst ->
 }
 
 dependencies {
-	// Optional: a golem keeps to its owner's chest and door locks where these are installed.
+	// Optional: a golem keeps to its owner's chest and door locks, and glue, where these are installed.
 	// Compile-only and never bundled; the tests run with them so the locks are tested for real.
-	for (String sibling : ["../chest-utils/gradle.properties", "../moredoor/gradle.properties"]) {
+	for (String sibling : ["../chest-utils/gradle.properties", "../moredoor/gradle.properties", "../kragle/gradle.properties"]) {
 		def jar = siblingJar(sibling, true)
 		if (jar != null) {
 			compileOnly files(jar)
@@ -65,6 +65,16 @@ dependencies {
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
 	implementation(project(':pandorical'))
+
+	testImplementation "org.junit.jupiter:junit-jupiter:5.12.2"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+test {
+	useJUnitPlatform()
+	// The game writes its log beside whatever directory it starts in; keep that out of the repo.
+	workingDir = layout.buildDirectory.dir("test-run").get().asFile
+	doFirst { workingDir.mkdirs() }
 }
 
 // Fabric tests these predicates against the loader's *normalized* game version,

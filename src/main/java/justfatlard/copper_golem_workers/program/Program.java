@@ -1,0 +1,131 @@
+package justfatlard.copper_golem_workers.program;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * What a golem does, as steps in order. The text form is what is saved and what a player edits: one
+ * step a line, or several on a line split by {@code ;}, with {@code //} starting a comment. Printing a
+ * parsed program gives the same steps back in one canonical spelling, so the blocks view and the text
+ * view of one program never disagree.
+ *
+ * <pre>
+ * take #minecraft:logs from nearest minecraft:chest
+ * walk to 10 64 -3
+ * put any into nearest minecraft:barrel
+ * press nearest #minecraft:buttons
+ * </pre>
+ */
+public record Program(List<Step> steps) {
+
+	/** Longer than any honest routine; a program past this is a mistake or a bomb. */
+	public static final int MOST_STEPS = 64;
+	/** A minute, the longest single wait. */
+	public static final int LONGEST_WAIT = 1200;
+
+	public Program {
+		steps = List.copyOf(steps);
+	}
+
+	/** One line of text that is not a step, and why. Lines count from 1. */
+	public record Problem(int line, String message) {
+		@Override
+		public String toString() {
+			return "line " + this.line + ": " + this.message;
+		}
+	}
+
+	/** A parse: the program, or every problem in the text. Never both. */
+	public record Parsed(Program program, List<Problem> problems) {
+		public boolean ok() {
+			return this.problems.isEmpty();
+		}
+	}
+
+	public static Parsed parse(String text) {
+		List<Step> steps = new ArrayList<>();
+		List<Problem> problems = new ArrayList<>();
+		String[] lines = text.split("\\R", -1);
+		for (int i = 0; i < lines.length; i++) {
+			String line = lines[i];
+			int comment = line.indexOf("//");
+			if (comment >= 0) line = line.substring(0, comment);
+			for (String part : line.split(";")) {
+				String words = part.trim().toLowerCase(java.util.Locale.ROOT);
+				if (words.isEmpty()) continue;
+				try {
+					steps.add(step(words.split("\\s+")));
+				} catch (IllegalArgumentException e) {
+					problems.add(new Problem(i + 1, e.getMessage()));
+				}
+			}
+		}
+		if (steps.size() > MOST_STEPS) problems.add(new Problem(lines.length, "more than " + MOST_STEPS + " steps"));
+		return problems.isEmpty() ? new Parsed(new Program(steps), List.of()) : new Parsed(new Program(List.of()), List.copyOf(problems));
+	}
+
+	/** The canonical text: one step a line. */
+	public String print() {
+		StringBuilder out = new StringBuilder();
+		for (Step step : this.steps) out.append(step).append('\n');
+		return out.toString();
+	}
+
+	private static Step step(String[] w) {
+		return switch (w[0]) {
+			case "take" -> {
+				expect(w, 1, "take <item> from <where>");
+				int from = keyword(w, "from", "take <item> from <where>");
+				yield new Step.Take(ItemMatch.parse(w[1]), target(w, from + 1));
+			}
+			case "put" -> {
+				expect(w, 1, "put <item> into <where>");
+				int into = keyword(w, "into", "put <item> into <where>");
+				yield new Step.Put(ItemMatch.parse(w[1]), target(w, into + 1));
+			}
+			case "press" -> new Step.Press(target(w, 1));
+			case "flip" -> new Step.Flip(target(w, 1));
+			case "break" -> new Step.Break(target(w, 1));
+			case "place" -> new Step.Place(target(w, 1));
+			case "walk" -> {
+				if (w.length < 2 || !w[1].equals("to")) throw new IllegalArgumentException("walk to <where>");
+				yield new Step.Walk(target(w, 2));
+			}
+			case "wait" -> {
+				if (w.length != 2) throw new IllegalArgumentException("wait <ticks>");
+				int ticks = number(w[1]);
+				if (ticks < 1 || ticks > LONGEST_WAIT) throw new IllegalArgumentException("wait 1 to " + LONGEST_WAIT + " ticks");
+				yield new Step.Wait(ticks);
+			}
+			case "sort" -> {
+				if (w.length != 1) throw new IllegalArgumentException("sort takes nothing after it");
+				yield new Step.Sort();
+			}
+			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, press, flip, break, place, walk, wait or sort");
+		};
+	}
+
+	private static Target target(String[] w, int at) {
+		int left = w.length - at;
+		if (left == 2 && w[at].equals("nearest")) return new Target.Nearest(BlockMatch.parse(w[at + 1]));
+		if (left == 3) return new Target.At(number(w[at]), number(w[at + 1]), number(w[at + 2]));
+		throw new IllegalArgumentException("where is 'x y z' or 'nearest <block or #tag>'");
+	}
+
+	private static int keyword(String[] w, String keyword, String usage) {
+		if (w.length < 3 || !w[2].equals(keyword)) throw new IllegalArgumentException(usage);
+		return 2;
+	}
+
+	private static void expect(String[] w, int at, String usage) {
+		if (w.length <= at) throw new IllegalArgumentException(usage);
+	}
+
+	private static int number(String word) {
+		try {
+			return Integer.parseInt(word);
+		} catch (NumberFormatException e) {
+			throw new IllegalArgumentException("'" + word + "' is not a whole number");
+		}
+	}
+}

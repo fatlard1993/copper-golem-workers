@@ -1,0 +1,501 @@
+package justfatlard.copper_golem_workers;
+
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Predicate;
+
+import justfatlard.copper_golem_workers.program.BlockMatch;
+import justfatlard.copper_golem_workers.program.ItemMatch;
+import justfatlard.copper_golem_workers.program.Program;
+import justfatlard.copper_golem_workers.program.Step;
+import justfatlard.copper_golem_workers.program.Target;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.behavior.BehaviorUtils;
+import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
+import net.minecraft.world.entity.ai.behavior.TransportItemsBetweenContainers.ContainerInteractionState;
+import net.minecraft.world.entity.ai.behavior.TransportItemsBetweenContainers.OnTargetReachedInteraction;
+import net.minecraft.world.entity.ai.behavior.TransportItemsBetweenContainers.TransportItemTarget;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.animal.golem.CopperGolem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Runs a golem's {@link Program}: each step in turn, the golem finding its own way to where the step
+ * acts, then round again.
+ *
+ * <p>A step that cannot be done abandons the run: the golem puffs smoke, says so with vanilla's
+ * empty-handed sound, walks home and rests before trying from the top. It never improvises around a
+ * step. A routine that fails visibly and the same way every time is one a player can trust and fix.
+ *
+ * <p>Every step goes through the golem's body ({@link Hands}) and its owner's rights ({@link Access}):
+ * a program is never more than the golem could do, nor more than its owner may.
+ */
+final class Runner {
+	/** How far a golem looks for "nearest": smaller than sorting's reach, as it searches every block, not containers. */
+	private static final int NEAREST_ACROSS = 16;
+	private static final int NEAREST_UP = 8;
+	private static final int WALK_GIVE_UP = 400;
+	private static final int OPEN_TICKS = Sorting.OPEN_TICKS;
+	/** A breath between one run and the next. */
+	private static final int BETWEEN_RUNS = 20;
+	/** How long a golem rests after a failed run before starting over. */
+	private static final int AFTER_FAILING = 200;
+
+	private enum Phase { FIND, GO, OPEN, BREAK, WAIT, REST, PUT_BACK, HOME }
+
+	private final float speed;
+	private final Map<ContainerInteractionState, OnTargetReachedInteraction> animations;
+	private final Sorting sorting;
+
+	private @Nullable Program running;
+	private int index;
+	private Phase phase = Phase.FIND;
+	private @Nullable BlockPos at;
+	private int ticks;
+	private float broken;
+	private @Nullable TransportItemTarget opened;
+	/** The container this run last took a stack from, for putting it back if the run fails. */
+	private @Nullable BlockPos takenFrom;
+	private @Nullable ContainerInteractionState showing;
+
+	Runner(float speed, Map<ContainerInteractionState, OnTargetReachedInteraction> animations, Sorting sorting) {
+		this.speed = speed;
+		this.animations = animations;
+		this.sorting = sorting;
+	}
+
+	/** Whether the current step is a sort, which {@link Sorting} carries out for it. */
+	boolean isSorting() {
+		return this.running != null && this.index < this.running.steps().size()
+			&& this.running.steps().get(this.index) instanceof Step.Sort && this.phase == Phase.FIND;
+	}
+
+	/** The sort step is done: the golem's hand is empty. */
+	void sorted() {
+		this.next();
+	}
+
+	/** The sort step could not be done: nowhere for what it holds, not even back. */
+	void sortFailed(ServerLevel level, CopperGolem golem) {
+		this.fail(level, golem, "there was nowhere to sort what it held");
+	}
+
+	void stop(CopperGolem golem) {
+		this.closeLid(golem);
+		this.clearCracks(golem);
+		this.phase = Phase.FIND;
+		this.at = null;
+	}
+
+	void tick(ServerLevel level, CopperGolem golem, Program program) {
+		if (program != this.running) {
+			this.stop(golem);
+			this.running = program;
+			this.index = 0;
+		}
+		if (this.phase == Phase.PUT_BACK) {
+			this.putBack(level, golem);
+			return;
+		}
+		if (this.phase == Phase.HOME) {
+			this.goHome(level, golem);
+			return;
+		}
+		if (this.index >= program.steps().size()) {
+			this.index = 0;
+			this.phase = Phase.REST;
+			this.ticks = BETWEEN_RUNS;
+		}
+		if (this.phase == Phase.REST) {
+			Hands.stand(golem);
+			if (--this.ticks <= 0) this.phase = Phase.FIND;
+			return;
+		}
+
+		Step step = program.steps().get(this.index);
+		switch (step) {
+			case Step.Wait wait -> this.waitFor(golem, wait.ticks());
+			case Step.Sort sort -> {
+				// Sorting takes this tick and calls back sorted() or sortFailed().
+			}
+			case Step.Take take -> this.atContainer(level, golem, take.from(), take.item(), true);
+			case Step.Put put -> this.atContainer(level, golem, put.into(), put.item(), false);
+			case Step.Press press -> this.atBlock(level, golem, press.at(), this::press);
+			case Step.Flip flip -> this.atBlock(level, golem, flip.at(), this::flip);
+			case Step.Place place -> this.atBlock(level, golem, place.at(), this::place);
+			case Step.Walk walk -> this.walk(level, golem, walk.to());
+			case Step.Break smash -> this.breaking(level, golem, smash.at());
+		}
+	}
+
+	private void waitFor(CopperGolem golem, int total) {
+		if (this.phase != Phase.WAIT) {
+			this.phase = Phase.WAIT;
+			this.ticks = total;
+		}
+		Hands.stand(golem);
+		if (--this.ticks <= 0) this.next();
+	}
+
+	// Blocks acted on in one go: press, flip, place.
+
+	private interface Act {
+		boolean apply(ServerLevel level, CopperGolem golem, BlockPos pos, BlockState state);
+	}
+
+	private void atBlock(ServerLevel level, CopperGolem golem, Target target, Act act) {
+		BlockPos pos = this.arrive(level, golem, target, state -> true);
+		if (pos == null) return;
+		BlockState state = level.getBlockState(pos);
+		golem.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+		if (act.apply(level, golem, pos, state)) this.next();
+		else this.fail(level, golem, "that block is not one this step works");
+	}
+
+	private boolean press(ServerLevel level, CopperGolem golem, BlockPos pos, BlockState state) {
+		if (!(state.getBlock() instanceof ButtonBlock button)) return false;
+		if (!state.getValue(ButtonBlock.POWERED)) button.press(state, level, pos, null);
+		return true;
+	}
+
+	private boolean flip(ServerLevel level, CopperGolem golem, BlockPos pos, BlockState state) {
+		if (!(state.getBlock() instanceof LeverBlock lever)) return false;
+		lever.pull(state, level, pos, null);
+		return true;
+	}
+
+	private boolean place(ServerLevel level, CopperGolem golem, BlockPos pos, BlockState state) {
+		return Tool.place(level, golem.getMainHandItem(), pos, golem.getBoundingBox());
+	}
+
+	// Breaking, over as many ticks as a copper pickaxe takes.
+
+	private void breaking(ServerLevel level, CopperGolem golem, Target target) {
+		if (this.phase != Phase.BREAK) {
+			BlockPos pos = this.arrive(level, golem, target, state -> !state.isAir());
+			if (pos == null) return;
+			BlockState state = level.getBlockState(pos);
+			if (!Tool.canBreak(state, level, pos) || !Access.mayBreak(level, golem, pos, state)) {
+				this.fail(level, golem, "it may not break that block");
+				return;
+			}
+			this.phase = Phase.BREAK;
+			this.broken = 0F;
+			this.ticks = 0;
+		}
+		BlockPos pos = this.at;
+		BlockState state = level.getBlockState(pos);
+		if (state.isAir()) {
+			// Somebody else broke it first: what the step wanted is done.
+			this.clearCracks(golem);
+			this.next();
+			return;
+		}
+		if (!Hands.canWork(level, golem, pos, state)) {
+			this.fail(level, golem, "it could no longer reach the block it was breaking");
+			return;
+		}
+		golem.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(pos));
+		Hands.stand(golem);
+		if (this.ticks++ % 5 == 0) golem.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+
+		this.broken += Tool.progressPerTick(level, pos, state);
+		if (this.broken < 1F) {
+			level.destroyBlockProgress(golem.getId(), pos, (int) (this.broken * 10F));
+			return;
+		}
+		this.phase = Phase.FIND;
+		for (ItemStack drop : Tool.breakBlock(level, pos, golem)) {
+			ItemStack left = Hands.intoHand(golem, drop);
+			if (!left.isEmpty()) Block.popResource(level, pos, left);
+		}
+		this.next();
+	}
+
+	private void clearCracks(CopperGolem golem) {
+		if (this.phase == Phase.BREAK && this.at != null && golem.level() instanceof ServerLevel level) {
+			level.destroyBlockProgress(golem.getId(), this.at, -1);
+		}
+	}
+
+	// Containers: take and put, with vanilla's lid and animations.
+
+	private void atContainer(ServerLevel level, CopperGolem golem, Target target, ItemMatch item, boolean taking) {
+		if (this.phase != Phase.OPEN) {
+			if (taking && !golem.getMainHandItem().isEmpty()) {
+				this.fail(level, golem, "its hand was not empty to take with");
+				return;
+			}
+			if (!taking && (golem.getMainHandItem().isEmpty() || !this.matches(item, golem.getMainHandItem()))) {
+				this.fail(level, golem, "it was not holding what the step puts");
+				return;
+			}
+			Predicate<ItemStack> wanted = stack -> this.matches(item, stack);
+			BlockPos pos = this.arrive(level, golem, target, state -> true, (container, there) ->
+				Access.mayOpenContainer(level, golem, there, level.getBlockState(there), level.getBlockEntity(there))
+					&& (taking ? Containers.firstSlot(container, wanted) >= 0 : hasRoomFor(container, golem.getMainHandItem())));
+			if (pos == null) return;
+			BlockEntity blockEntity = level.getBlockEntity(pos);
+			TransportItemTarget opened = blockEntity == null ? null : TransportItemTarget.tryCreatePossibleTarget(blockEntity, level);
+			if (opened == null || !Access.mayOpenContainer(level, golem, pos, opened.state(), blockEntity)) {
+				this.fail(level, golem, "it may not open that container");
+				return;
+			}
+			this.opened = opened;
+			this.phase = Phase.OPEN;
+			this.ticks = 1;
+			boolean willDo = taking ? Containers.firstSlot(opened.container(), wanted) >= 0 : hasRoomFor(opened.container(), golem.getMainHandItem());
+			this.showing = taking
+				? willDo ? ContainerInteractionState.PICKUP_ITEM : ContainerInteractionState.PICKUP_NO_ITEM
+				: willDo ? ContainerInteractionState.PLACE_ITEM : ContainerInteractionState.PLACE_NO_ITEM;
+		}
+
+		TransportItemTarget opened = this.opened;
+		if (!Hands.inReach(level, opened.pos(), opened.state(), golem.getBoundingBox().inflate(1.0))) {
+			this.fail(level, golem, "it was moved away from the container");
+			return;
+		}
+		golem.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(opened.pos()));
+		Hands.stand(golem);
+		OnTargetReachedInteraction animation = this.showing == null ? null : this.animations.get(this.showing);
+		if (animation != null) animation.accept(golem, opened, this.ticks);
+		if (this.ticks++ < OPEN_TICKS) return;
+
+		Container container = opened.container();
+		boolean done;
+		if (taking) {
+			int slot = Containers.firstSlot(container, stack -> this.matches(item, stack));
+			done = slot >= 0;
+			if (done) {
+				golem.setItemSlot(EquipmentSlot.MAINHAND, Containers.takeWhole(container, slot));
+				golem.setGuaranteedDrop(EquipmentSlot.MAINHAND);
+				this.takenFrom = opened.pos();
+			}
+		} else {
+			ItemStack left = Containers.insert(container, golem.getMainHandItem());
+			golem.setItemSlot(EquipmentSlot.MAINHAND, left);
+			done = left.isEmpty();
+		}
+		this.closeLid(golem);
+		if (done) this.next();
+		else this.fail(level, golem, "the container did not have it, or had no room");
+	}
+
+	private static boolean hasRoomFor(Container container, ItemStack stack) {
+		for (int slot = 0; slot < container.getContainerSize(); slot++) {
+			ItemStack there = container.getItem(slot);
+			if (!container.canPlaceItem(slot, stack)) continue;
+			if (there.isEmpty()) return true;
+			if (ItemStack.isSameItemSameComponents(there, stack) && there.getCount() < Containers.limit(container, there)) return true;
+		}
+		return false;
+	}
+
+	private void closeLid(CopperGolem golem) {
+		TransportItemTarget opened = this.opened;
+		if (opened != null && opened.container().getEntitiesWithContainerOpen().contains(golem)) opened.container().stopOpen(golem);
+		golem.clearOpenedChestPos();
+		this.opened = null;
+		this.showing = null;
+	}
+
+	// Walking.
+
+	private void walk(ServerLevel level, CopperGolem golem, Target target) {
+		if (this.phase == Phase.FIND) {
+			BlockPos pos = this.find(level, golem, target, state -> true, null);
+			if (pos == null) {
+				this.fail(level, golem, "there was nowhere to walk to");
+				return;
+			}
+			this.at = pos;
+			this.phase = Phase.GO;
+			this.ticks = 0;
+		}
+		BlockPos pos = this.at;
+		if (this.standsAt(level, golem, pos)) {
+			this.next();
+			return;
+		}
+		BehaviorUtils.setWalkAndLookTargetMemories(golem, pos, this.speed, 0);
+		if (++this.ticks > WALK_GIVE_UP) this.fail(level, golem, "it could not walk there");
+	}
+
+	/** At a block with nothing to stand on, such as a pressure plate, it stands in it; at a solid one, beside it. */
+	private boolean standsAt(ServerLevel level, CopperGolem golem, BlockPos pos) {
+		BlockState state = level.getBlockState(pos);
+		if (state.getCollisionShape(level, pos).isEmpty()) return golem.blockPosition().equals(pos);
+		return Hands.inReach(level, pos, state, golem.getBoundingBox());
+	}
+
+	// Finding and reaching where a step acts.
+
+	private @Nullable BlockPos arrive(ServerLevel level, CopperGolem golem, Target target, Predicate<BlockState> usable) {
+		return this.arrive(level, golem, target, usable, null);
+	}
+
+	private interface ContainerCheck {
+		boolean test(Container container, BlockPos pos);
+	}
+
+	/**
+	 * Walks the golem to where it can work the step's block. Returns the block once it can, or null
+	 * while it is still on its way (or after failing the run).
+	 */
+	private @Nullable BlockPos arrive(ServerLevel level, CopperGolem golem, Target target, Predicate<BlockState> usable,
+			@Nullable ContainerCheck container) {
+		if (this.phase == Phase.FIND) {
+			BlockPos pos = this.find(level, golem, target, usable, container);
+			if (pos == null || !Hands.canGetTo(level, golem, pos, level.getBlockState(pos))) {
+				this.fail(level, golem, "it found nothing to work, or no way to it");
+				return null;
+			}
+			this.at = pos;
+			this.phase = Phase.GO;
+			this.ticks = 0;
+		}
+		BlockPos pos = this.at;
+		BlockState state = level.getBlockState(pos);
+		if (Hands.canWork(level, golem, pos, state)) return pos;
+		BehaviorUtils.setWalkAndLookTargetMemories(golem, pos, this.speed, 0);
+		if (++this.ticks > WALK_GIVE_UP) this.fail(level, golem, "it could not get to where the step works");
+		return null;
+	}
+
+	/** The block a target means: the one it names, or the nearest that matches and will do. */
+	private @Nullable BlockPos find(ServerLevel level, CopperGolem golem, Target target, Predicate<BlockState> usable,
+			@Nullable ContainerCheck container) {
+		Predicate<BlockPos> fits = pos -> {
+			BlockState state = level.getBlockState(pos);
+			if (!usable.test(state)) return false;
+			if (container == null) return true;
+			BlockEntity blockEntity = level.getBlockEntity(pos);
+			TransportItemTarget opened = blockEntity == null ? null : TransportItemTarget.tryCreatePossibleTarget(blockEntity, level);
+			return opened != null && container.test(opened.container(), pos);
+		};
+		return switch (target) {
+			case Target.At at -> {
+				BlockPos pos = new BlockPos(at.x(), at.y(), at.z());
+				yield level.isLoaded(pos) && fits.test(pos) ? pos : null;
+			}
+			case Target.Nearest nearest -> {
+				Predicate<BlockState> block = blockMatcher(nearest.block());
+				if (block == null) yield null;
+				BlockPos center = golem.blockPosition();
+				BlockPos best = null;
+				double bestDistance = Double.MAX_VALUE;
+				for (BlockPos pos : BlockPos.betweenClosed(center.offset(-NEAREST_ACROSS, -NEAREST_UP, -NEAREST_ACROSS),
+						center.offset(NEAREST_ACROSS, NEAREST_UP, NEAREST_ACROSS))) {
+					double distance = pos.distSqr(center);
+					if (distance >= bestDistance || !block.test(level.getBlockState(pos)) || !fits.test(pos)) continue;
+					best = pos.immutable();
+					bestDistance = distance;
+				}
+				yield best;
+			}
+		};
+	}
+
+	private static @Nullable Predicate<BlockState> blockMatcher(BlockMatch match) {
+		Identifier id = Identifier.tryParse(match.id());
+		if (id == null) return null;
+		if (match.tag()) {
+			TagKey<Block> tag = TagKey.create(Registries.BLOCK, id);
+			return state -> state.is(tag);
+		}
+		Optional<Block> block = BuiltInRegistries.BLOCK.getOptional(id);
+		return block.<Predicate<BlockState>>map(b -> state -> state.is(b)).orElse(null);
+	}
+
+	private boolean matches(ItemMatch match, ItemStack stack) {
+		if (stack.isEmpty()) return false;
+		if (match.isAny()) return true;
+		Identifier id = Identifier.tryParse(match.id());
+		if (id == null) return false;
+		if (match.tag()) return stack.is(TagKey.create(Registries.ITEM, id));
+		Optional<Item> item = BuiltInRegistries.ITEM.getOptional(id);
+		return item.isPresent() && stack.is(item.get());
+	}
+
+	// Moving on, and failing.
+
+	private void next() {
+		this.phase = Phase.FIND;
+		this.at = null;
+		this.ticks = 0;
+		this.index++;
+	}
+
+	/** Abandons the run, saying why and at which step, for {@code /golem program} to tell its owner. */
+	private void fail(ServerLevel level, CopperGolem golem, String why) {
+		Step step = this.running == null || this.index >= this.running.steps().size() ? null : this.running.steps().get(this.index);
+		Programs.failed(golem, step == null ? why : "step " + (this.index + 1) + " (" + step + "): " + why);
+		this.closeLid(golem);
+		this.clearCracks(golem);
+		level.sendParticles(ParticleTypes.SMOKE, golem.getX(), golem.getY() + golem.getBbHeight(), golem.getZ(), 8, 0.2, 0.1, 0.2, 0.01);
+		golem.playSound(SoundEvents.COPPER_GOLEM_ITEM_NO_GET);
+		this.index = 0;
+		this.at = null;
+		this.ticks = 0;
+		// A failed run must not leave the golem holding something, or every run after jams on it.
+		this.phase = golem.getMainHandItem().isEmpty() ? Phase.HOME : Phase.PUT_BACK;
+		this.sorting.forgetTarget(golem);
+	}
+
+	/**
+	 * After a failed run, what it holds goes back to the container it came from. With nowhere to put
+	 * it, it is set down at home, where its owner will see it rather than the golem carrying it forever.
+	 */
+	private void putBack(ServerLevel level, CopperGolem golem) {
+		BlockPos from = this.takenFrom;
+		BlockEntity blockEntity = from == null ? null : level.getBlockEntity(from);
+		TransportItemTarget target = blockEntity == null ? null : TransportItemTarget.tryCreatePossibleTarget(blockEntity, level);
+		boolean canPut = target != null && Access.mayOpenContainer(level, golem, from, target.state(), blockEntity)
+			&& hasRoomFor(target.container(), golem.getMainHandItem());
+		if (canPut && Hands.canWork(level, golem, from, target.state())) {
+			golem.setItemSlot(EquipmentSlot.MAINHAND, Containers.insert(target.container(), golem.getMainHandItem()));
+		} else if (canPut && this.ticks++ < WALK_GIVE_UP) {
+			BehaviorUtils.setWalkAndLookTargetMemories(golem, from, this.speed, 0);
+			return;
+		}
+		if (!golem.getMainHandItem().isEmpty()) {
+			Programs.Assignment assignment = Programs.of(golem);
+			BlockPos home = assignment == null ? golem.blockPosition() : assignment.home();
+			Block.popResource(level, home, golem.getMainHandItem().copy());
+			golem.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+		}
+		this.takenFrom = null;
+		this.ticks = 0;
+		this.phase = Phase.HOME;
+	}
+
+	private void goHome(ServerLevel level, CopperGolem golem) {
+		Programs.Assignment assignment = Programs.of(golem);
+		BlockPos home = assignment == null ? golem.blockPosition() : assignment.home();
+		if (golem.blockPosition().closerThan(home, 1.5) || ++this.ticks > WALK_GIVE_UP) {
+			this.phase = Phase.FIND;
+			this.ticks = 0;
+			golem.getBrain().setMemory(MemoryModuleType.TRANSPORT_ITEMS_COOLDOWN_TICKS, AFTER_FAILING);
+			return;
+		}
+		BehaviorUtils.setWalkAndLookTargetMemories(golem, home, this.speed, 0);
+	}
+}

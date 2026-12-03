@@ -13,11 +13,20 @@ public final class ChestUtilsLocks {
 	private ChestUtilsLocks() {}
 
 	public static boolean refuses(ServerLevel level, @Nullable UUID owner, BlockPos pos, BlockState state) {
+		return refuses(level, owner, pos, state, ChestLocks.Use.OPEN);
+	}
+
+	/** Whether the lock keeps the owner from breaking it: never public, whatever the lid. */
+	public static boolean refusesBreaking(ServerLevel level, @Nullable UUID owner, BlockPos pos, BlockState state) {
+		return refuses(level, owner, pos, state, ChestLocks.Use.ALTER);
+	}
+
+	private static boolean refuses(ServerLevel level, @Nullable UUID owner, BlockPos pos, BlockState state, ChestLocks.Use use) {
 		ChestLocks locks = ChestLocks.get(level);
 		for (BlockPos half : ChestLocks.halvesOf(state, pos)) {
 			ChestLocks.Lock lock = locks.lockAt(half);
 			if (lock == null) continue;
-			if (owner == null ? !lock.isPublic() : !lock.permits(owner, ChestLocks.Use.OPEN)) return true;
+			if (owner == null ? use != ChestLocks.Use.OPEN || !lock.isPublic() : !lock.permits(owner, use)) return true;
 		}
 		return false;
 	}

@@ -96,10 +96,6 @@ public record Ledger(Map<GlobalPos, Seen> entries) {
 
 	public static final AttachmentType<Ledger> LEDGER = AttachmentRegistry.createPersistent(Main.id("ledger"), CODEC);
 
-	static void register() {
-		// The attachment registers itself when this class loads; Main touches it to make that happen.
-	}
-
 	/** What this golem last saw at {@code pos}, unless it has gone stale. */
 	public static @Nullable Seen seen(CopperGolem golem, GlobalPos pos, long now) {
 		Ledger ledger = golem.getAttached(LEDGER);
