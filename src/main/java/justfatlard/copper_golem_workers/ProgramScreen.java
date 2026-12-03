@@ -66,6 +66,7 @@ public final class ProgramScreen {
 		Map.entry("use", "#D94A4A"),
 		Map.entry("break", "#B07A3A"), Map.entry("place", "#B07A3A"),
 		Map.entry("walk", "#5AAA5A"), Map.entry("wait", "#8A8A8A"),
+		Map.entry("repeat", "#9A5AD9"), Map.entry("if", "#9A5AD9"), Map.entry("else", "#9A5AD9"), Map.entry("end", "#9A5AD9"),
 		Map.entry("when", "#C8A020"), Map.entry("while", "#C8A020"));
 
 	/** A verb's own words, a darker shade of its accent: the accent itself is too light to read on the panel. */
@@ -74,6 +75,7 @@ public final class ProgramScreen {
 		Map.entry("use", "#FFA02828"),
 		Map.entry("break", "#FF7A5020"), Map.entry("place", "#FF7A5020"),
 		Map.entry("walk", "#FF2F7A2F"), Map.entry("wait", "#FF555555"),
+		Map.entry("repeat", "#FF6A2FA0"), Map.entry("if", "#FF6A2FA0"), Map.entry("else", "#FF6A2FA0"), Map.entry("end", "#FF6A2FA0"),
 		Map.entry("when", "#FF8A6A00"), Map.entry("while", "#FF8A6A00"));
 
 	private enum View { BLOCKS, TEXT }
@@ -85,6 +87,12 @@ public final class ProgramScreen {
 		Draft draft;
 		String name;
 		@Nullable DyeColor colour;
+		/**
+		 * Where the next step goes, as a line index, inside the repeat or if last added; -1 for the bottom.
+		 * Set by adding a repeat or an if, moved past its end by the end button, and back to the bottom by
+		 * anything that moves lines about, which would leave it pointing somewhere else.
+		 */
+		int cursor = -1;
 
 		Working(UUID id, Library.@Nullable Saved saved, String name, @Nullable DyeColor colour, String text) {
 			this.id = id;
@@ -191,6 +199,7 @@ public final class ProgramScreen {
 		boolean readOnly = current.isSort();
 		List<String> lines = current.draft.lines();
 		Set<Integer> bad = current.draft.badLines();
+		List<Integer> depths = current.draft.depths();
 
 		List<ComponentBuilder> over = new ArrayList<>();
 		int y = PAD;
@@ -235,8 +244,15 @@ public final class ProgramScreen {
 		int rows = Math.max(3, Math.min(8, (PandoricalApi.screens().viewport(player).height() - y - 90) / ROW));
 		List<ComponentDef> rowDefs = new ArrayList<>();
 		for (int i = 0; i < lines.size(); i++) {
-			List<ComponentBuilder> parts = editing.view == View.BLOCKS ? block(i, lines.get(i), bad.contains(i), readOnly) : textLine(i, lines.get(i), bad.contains(i), readOnly);
+			List<ComponentBuilder> parts = editing.view == View.BLOCKS ? block(i, lines.get(i), depths.get(i), bad.contains(i), readOnly) : textLine(i, lines.get(i), bad.contains(i), readOnly);
 			for (ComponentBuilder part : parts) rowDefs.add(part.build());
+		}
+		if (editing.view == View.BLOCKS && current.cursor >= 0 && !readOnly) {
+			int depth = current.cursor < depths.size() ? depths.get(current.cursor) + 1 : 1;
+			int indent = 6 + 10 * Math.min(depth, 4);
+			rowDefs.add(new ComponentBuilder("cursor", ComponentType.PANEL).bounds(indent, Math.max(0, current.cursor * ROW - 1), LINE - 50 - indent, 2)
+				.prop(ComponentType.PROP_BACKGROUND, COPPER).prop(ComponentType.PROP_BORDER, "flat")
+				.prop(ComponentType.PROP_BORDER_COLOR, COPPER).build());
 		}
 		int listY = y;
 		y += rows * ROW + 4;
@@ -245,13 +261,13 @@ public final class ProgramScreen {
 			over.add(text("readonly", PAD, y + 4, "Built in: copy it to make one you can change.", FAINT));
 			y += BUTTON + 2;
 		} else if (editing.view == View.BLOCKS) {
-			// Two rows: eleven verbs in one would be too narrow for their names.
+			// Two rows: sixteen verbs in one would be too narrow for their names.
 			int perVerbRow = (Draft.VERBS.size() + 1) / 2;
 			int w = (INNER - 2 * (perVerbRow - 1)) / perVerbRow;
 			for (int i = 0; i < Draft.VERBS.size(); i++) {
 				String verb = Draft.VERBS.get(i);
 				over.add(button("add:" + verb, PAD + (i % perVerbRow) * (w + 2), y + (i / perVerbRow) * (BUTTON + 2), w, BUTTON, verb,
-					verb.equals("when") || verb.equals("while") ? "Say when it runs: " + verb + " a block is powered" : "Add a " + verb + " step at the end")
+					hint(verb))
 					.prop(ComponentType.PROP_ACCENT, ACCENT.get(verb)));
 			}
 			y += 2 * (BUTTON + 2);
@@ -289,8 +305,48 @@ public final class ProgramScreen {
 		PandoricalApi.screens().open(player, screen.build());
 	}
 
+	private static String hint(String verb) {
+		return switch (verb) {
+			case "when", "while" -> "Say when it runs: " + verb + " a block is powered";
+			case "repeat" -> "Run the steps between this and its end a number of times";
+			case "if" -> "Run the steps between this and its else or end only when: powered <where>, holding <item>, <where> has <item>, or not one of those";
+			case "else" -> "Inside an if: the steps after this run when it does not hold";
+			case "end" -> "Where a repeat or an if ends";
+			default -> "Add a " + verb + " step at the end";
+		};
+	}
+
+	/**
+	 * A line from the palette, at the cursor. A repeat or an if comes with its end and puts the cursor
+	 * between them, so the steps added next go inside; end, with the cursor inside one, closes it rather
+	 * than adding another. A trigger reads first, as it prints first.
+	 */
+	private static void add(Working current, String verb, String here) {
+		Draft draft = current.draft;
+		int size = draft.lines().size();
+		int at = current.cursor < 0 || current.cursor > size ? size : current.cursor;
+		String line = verb.equals("line") ? "" : Draft.fresh(verb, here);
+		if (line.startsWith("when ") || line.startsWith("while ")) {
+			draft.insert(0, line);
+			if (current.cursor >= 0 && draft.lines().size() > size) current.cursor++;
+			return;
+		}
+		if (verb.equals("end") && current.cursor >= 0 && at < size && draft.lines().get(at).strip().equalsIgnoreCase("end")) {
+			current.cursor = at + 1 >= size ? -1 : at + 1;
+			return;
+		}
+		draft.insert(at, line);
+		if (draft.lines().size() == size) return;
+		if (verb.equals("repeat") || verb.equals("if")) {
+			draft.insert(at + 1, "end");
+			current.cursor = at + 1;
+		} else if (current.cursor >= 0) {
+			current.cursor = at + 1;
+		}
+	}
+
 	/** A step as a block: its verb in its colour, a box per field, and the words between them. */
-	private static List<ComponentBuilder> block(int i, String line, boolean bad, boolean readOnly) {
+	private static List<ComponentBuilder> block(int i, String line, int depth, boolean bad, boolean readOnly) {
 		List<ComponentBuilder> parts = new ArrayList<>();
 		int y = i * ROW;
 		Draft.Shape shape = Draft.shape(line);
@@ -299,9 +355,11 @@ public final class ProgramScreen {
 		if (shape == null) {
 			parts.add(input("line:" + i, 6, y + 2, end - 6, line, !readOnly));
 		} else {
-			parts.add(new ComponentBuilder("verb:" + i, ComponentType.TEXT).bounds(6, y + 7, 34, 9)
+			// Lines inside a repeat or an if sit in from it, as far as they are deep, up to four deep.
+			int indent = 10 * Math.min(depth, 4);
+			parts.add(new ComponentBuilder("verb:" + i, ComponentType.TEXT).bounds(6 + indent, y + 7, 34, 9)
 				.prop(ComponentType.PROP_TEXT, shape.verb()).prop(ComponentType.PROP_COLOR, INKS.get(shape.verb())));
-			int x = 42;
+			int x = 42 + indent;
 			int room = end - x;
 			List<String> fields = shape.fields();
 			switch (shape.verb()) {
@@ -324,6 +382,11 @@ public final class ProgramScreen {
 					parts.add(text("join:" + i, x + 44, y + 7, "ticks", INK));
 				}
 				case "sort" -> parts.add(text("join:" + i, x, y + 7, "what it holds", FAINT));
+				case "repeat" -> {
+					parts.add(input("f:" + i + ":0", x, y + 2, 40, fields.get(0), !readOnly));
+					parts.add(text("join:" + i, x + 44, y + 7, "times", INK));
+				}
+				case "else", "end" -> {}
 				default -> parts.add(input("f:" + i + ":0", x, y + 2, room, fields.get(0), !readOnly));
 			}
 		}
@@ -384,6 +447,8 @@ public final class ProgramScreen {
 			case "line" -> {
 				if (!editable) return;
 				current.draft.set(number(parts[1], -1), data.getOrDefault("text", ""));
+				// A line typed whole may open or end a block, and the cursor would no longer be inside one.
+				current.cursor = -1;
 				typed(player, editing, current);
 			}
 			case "f" -> {
@@ -444,20 +509,20 @@ public final class ProgramScreen {
 			}
 			case "add" -> {
 				if (!editable) return;
-				String line = parts[1].equals("line") ? "" : Draft.fresh(parts[1], ahead(golem));
-				// A trigger reads first, as it prints first.
-				if (line.startsWith("when ") || line.startsWith("while ")) current.draft.insert(0, line);
-				else current.draft.add(line);
-				editing.scroll = Math.max(0, current.draft.lines().size() - 3);
+				add(current, parts[1], ahead(golem));
+				int shown = current.cursor < 0 ? current.draft.lines().size() : current.cursor;
+				editing.scroll = Math.max(0, shown - 3);
 				show(player);
 			}
 			case "up", "down" -> {
 				if (!editable) return;
+				current.cursor = -1;
 				current.draft.move(number(parts[1], -1), parts[0].equals("up") ? -1 : 1);
 				show(player);
 			}
 			case "remove" -> {
 				if (!editable) return;
+				current.cursor = -1;
 				current.draft.remove(number(parts[1], -1));
 				show(player);
 			}

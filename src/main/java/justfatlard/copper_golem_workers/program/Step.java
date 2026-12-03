@@ -70,6 +70,38 @@ public sealed interface Step {
 		}
 	}
 
+	/** Runs the lines from here to its {@code end} this many times, then goes on. */
+	record Repeat(int times) implements Step {
+		@Override
+		public String toString() {
+			return "repeat " + this.times;
+		}
+	}
+
+	/** Runs the lines up to its {@code else} or {@code end} only when the condition holds; else, the ones after the else. */
+	record If(Condition condition) implements Step {
+		@Override
+		public String toString() {
+			return "if " + this.condition;
+		}
+	}
+
+	/** Where an {@code if}'s lines for when it does not hold begin. */
+	record Else() implements Step {
+		@Override
+		public String toString() {
+			return "else";
+		}
+	}
+
+	/** Where a {@code repeat} or an {@code if} ends. */
+	record End() implements Step {
+		@Override
+		public String toString() {
+			return "end";
+		}
+	}
+
 	/** File what it holds the way a sorting golem would. */
 	record Sort() implements Step {
 		@Override

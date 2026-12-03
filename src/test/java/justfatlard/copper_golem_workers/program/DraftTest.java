@@ -44,7 +44,21 @@ class DraftTest {
 	@Test
 	void everyFreshLineParses() {
 		for (String verb : Draft.VERBS) {
-			assertEquals(Set.of(), new Draft(Draft.fresh(verb, "1 2 3")).badLines(), verb);
+			// In the company the screen gives it: a repeat or an if comes with its end, an else and an end sit inside one.
+			String fresh = Draft.fresh(verb, "1 2 3");
+			String text = switch (verb) {
+				case "repeat", "if" -> fresh + "\nend";
+				case "else" -> "if holding any\n" + fresh + "\nend";
+				case "end" -> "repeat 2\n" + fresh;
+				default -> fresh;
+			};
+			assertEquals(Set.of(), new Draft(text).badLines(), verb);
 		}
+	}
+
+	@Test
+	void linesInsideRepeatsAndIfsAreDeeper() {
+		Draft draft = new Draft("repeat 2\nif holding any\nsort\nelse\nwait 5\nend\nend\nsort");
+		assertEquals(List.of(0, 1, 2, 1, 2, 1, 0, 0), draft.depths());
 	}
 }

@@ -19,7 +19,7 @@ public final class Draft {
 	public record Shape(String verb, List<String> joins, List<String> fields) {}
 
 	/** Every verb, in the order the blocks view offers them. */
-	public static final List<String> VERBS = List.of("take", "put", "throw", "use", "break", "place", "walk", "wait", "sort", "when", "while");
+	public static final List<String> VERBS = List.of("take", "put", "throw", "use", "break", "place", "walk", "wait", "sort", "repeat", "if", "else", "end", "when", "while");
 
 	private final List<String> lines;
 
@@ -51,6 +51,19 @@ public final class Draft {
 		Set<Integer> bad = new TreeSet<>();
 		for (Program.Problem problem : this.parse().problems()) bad.add(problem.line() - 1);
 		return bad;
+	}
+
+	/** How deep in repeats and ifs each line sits, for the blocks view to indent it; lines that do not parse count too. */
+	public List<Integer> depths() {
+		List<Integer> depths = new ArrayList<>();
+		int depth = 0;
+		for (String line : this.lines) {
+			String verb = line.strip().split("\\s+")[0].toLowerCase(Locale.ROOT);
+			if (verb.equals("end") || verb.equals("else")) depth = Math.max(0, depth - 1);
+			depths.add(depth);
+			if (verb.equals("repeat") || verb.equals("if") || verb.equals("else")) depth++;
+		}
+		return depths;
 	}
 
 	public void set(int line, String text) {
@@ -97,7 +110,8 @@ public final class Draft {
 		return switch (verb) {
 			case "take" -> split(verb, "from", rest);
 			case "put" -> split(verb, "into", rest);
-			case "use", "break", "place", "wait" -> new Shape(verb, List.of(), List.of(String.join(" ", rest)));
+			case "use", "break", "place", "wait", "repeat", "if" -> new Shape(verb, List.of(), List.of(String.join(" ", rest)));
+			case "else", "end" -> new Shape(verb, List.of(), List.of());
 			case "press", "flip" -> new Shape("use", List.of(), List.of(String.join(" ", rest)));
 			case "walk" -> new Shape(verb, List.of("to"), List.of(after("to", rest)));
 			case "throw" -> new Shape(verb, List.of("toward"), List.of(after("toward", rest)));
@@ -117,6 +131,9 @@ public final class Draft {
 			case "throw" -> "throw toward " + here;
 			case "wait" -> "wait 20";
 			case "sort" -> "sort";
+			case "repeat" -> "repeat 2";
+			case "if" -> "if holding any";
+			case "else", "end" -> verb;
 			case "when", "while" -> verb + " powered " + here;
 			default -> verb + " " + here;
 		};

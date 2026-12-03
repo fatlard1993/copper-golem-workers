@@ -1,5 +1,6 @@
 package justfatlard.copper_golem_workers.program;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -34,6 +35,68 @@ class ProgramTest {
 	@Test
 	void pressAndFlipStillReadAsUse() {
 		assertEquals("use nearest #buttons\nuse 1 2 3\n", Program.parse("press nearest #buttons\nflip 1 2 3").program().print());
+	}
+
+	@Test
+	void repeatsAndIfsReadAndPrintIndented() {
+		String text = """
+			repeat 3
+			  take cobblestone from nearest chest
+			  if nearest barrel has cobblestone
+			    put any into nearest barrel
+			  else
+			    throw toward 1 2 3
+			  end
+			  if not holding any
+			    wait 5
+			  end
+			  if powered nearest lever
+			    sort
+			  end
+			end
+			""";
+		Program.Parsed parsed = Program.parse(text);
+		assertTrue(parsed.ok(), parsed.problems().toString());
+		assertEquals(text, parsed.program().print());
+		assertEquals(new Step.If(new Condition.Has(new Target.Nearest(new BlockMatch("minecraft:barrel", false)), new ItemMatch("minecraft:cobblestone", false))),
+			parsed.program().steps().get(2));
+	}
+
+	@Test
+	void eachControlLineKnowsWhereItGoes() {
+		List<Step> steps = Program.parse("repeat 2\nif holding any\nsort\nelse\nwait 5\nend\nend").program().steps();
+		// repeat→its end; if→its else; else→the end; that end→the if; the outer end→the repeat.
+		assertArrayEquals(new int[] {6, 3, -1, 5, -1, 1, 0}, Program.partners(steps));
+	}
+
+	@Test
+	void repeatsRunOneToAThousandTimes() {
+		assertTrue(Program.parse("repeat 1\nend").ok());
+		assertTrue(Program.parse("repeat 1000\nend").ok());
+		assertFalse(Program.parse("repeat 1001\nend").ok());
+		assertFalse(Program.parse("repeat\nend").ok());
+	}
+
+	@Test
+	void deepNestingMatchesEachEndToItsOwnOpener() {
+		StringBuilder text = new StringBuilder();
+		for (int i = 0; i < 6; i++) text.append(i % 2 == 0 ? "repeat 2\n" : "if holding any\n");
+		text.append("sort\n");
+		for (int i = 0; i < 6; i++) text.append("end\n");
+		Program.Parsed parsed = Program.parse(text.toString());
+		assertTrue(parsed.ok(), parsed.problems().toString());
+		int[] partner = Program.partners(parsed.program().steps());
+		for (int i = 0; i < 6; i++) {
+			assertEquals(12 - i, partner[i], "opener " + i);
+			assertEquals(i, partner[12 - i], "end " + (12 - i));
+		}
+		assertEquals(text.toString().lines().count(), parsed.program().print().lines().count());
+	}
+
+	@Test
+	void unmatchedControlLinesAreProblemsOnTheirLines() {
+		Program.Parsed parsed = Program.parse("end\nrepeat 2\nsort\nelse\nif holding any\nrepeat 0\nif glowing");
+		assertEquals(List.of(1, 2, 4, 5, 6, 7), parsed.problems().stream().map(Program.Problem::line).toList(), parsed.problems().toString());
 	}
 
 	@Test
