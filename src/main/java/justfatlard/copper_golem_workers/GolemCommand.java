@@ -1,11 +1,14 @@
 package justfatlard.copper_golem_workers;
 
+import java.util.List;
+
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import justfatlard.copper_golem_workers.program.Program;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
@@ -39,8 +42,133 @@ final class GolemCommand {
 				.then(net.minecraft.commands.Commands.literal("delete")
 					.then(net.minecraft.commands.Commands.argument("name", StringArgumentType.greedyString())
 						.suggests((context, builder) -> names(context.getSource(), false, builder)).executes(GolemCommand::delete)))
-				.then(net.minecraft.commands.Commands.literal("clear").executes(GolemCommand::clear)))
-			.then(net.minecraft.commands.Commands.literal("programs").executes(GolemCommand::list))));
+				.then(net.minecraft.commands.Commands.literal("clear").executes(GolemCommand::clear))
+				.then(net.minecraft.commands.Commands.literal("keep")
+					.then(net.minecraft.commands.Commands.argument("offer", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(GolemCommand::keep))))
+			.then(net.minecraft.commands.Commands.literal("programs").executes(GolemCommand::list))
+			// The server's shelf and sharing, for players without the screen.
+			.then(net.minecraft.commands.Commands.literal("share")
+				.then(net.minecraft.commands.Commands.literal("server")
+					.then(net.minecraft.commands.Commands.argument("name", StringArgumentType.greedyString())
+						.suggests((context, builder) -> names(context.getSource(), false, builder)).executes(GolemCommand::publish)))
+				.then(net.minecraft.commands.Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
+					.then(net.minecraft.commands.Commands.argument("name", StringArgumentType.greedyString())
+						.suggests((context, builder) -> names(context.getSource(), false, builder)).executes(GolemCommand::share))))
+			.then(net.minecraft.commands.Commands.literal("shelf").executes(GolemCommand::shelf)
+				.then(net.minecraft.commands.Commands.literal("use")
+					.then(net.minecraft.commands.Commands.argument("name", StringArgumentType.greedyString())
+						.suggests((context, builder) -> shelved(context.getSource(), builder)).executes(GolemCommand::shelfUse)))
+				.then(net.minecraft.commands.Commands.literal("copy")
+					.then(net.minecraft.commands.Commands.argument("name", StringArgumentType.greedyString())
+						.suggests((context, builder) -> shelved(context.getSource(), builder)).executes(GolemCommand::shelfCopy)))
+				.then(net.minecraft.commands.Commands.literal("remove")
+					.then(net.minecraft.commands.Commands.argument("name", StringArgumentType.greedyString())
+						.suggests((context, builder) -> shelved(context.getSource(), builder)).executes(GolemCommand::shelfRemove))))));
+	}
+
+	private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> shelved(
+			CommandSourceStack source, com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+		for (Shelf.Shared shared : Shelf.all(source.getServer())) builder.suggest(shared.name());
+		return builder.buildFuture();
+	}
+
+	/** The server's program of this name, case aside: the first, where two people shared one of a name. */
+	private static Shelf.@Nullable Shared shelfNamed(CommandContext<CommandSourceStack> context) {
+		String name = StringArgumentType.getString(context, "name").strip();
+		for (Shelf.Shared shared : Shelf.all(context.getSource().getServer())) {
+			if (shared.name().equalsIgnoreCase(name)) return shared;
+		}
+		context.getSource().sendFailure(Component.literal("The server has no program of that name: /golem shelf lists them"));
+		return null;
+	}
+
+	/** {@code /golem shelf}: what is shared on the server, by whom, each with a [copy]. */
+	private static int shelf(CommandContext<CommandSourceStack> context) {
+		List<Shelf.Shared> shelf = Shelf.all(context.getSource().getServer());
+		if (shelf.isEmpty()) {
+			context.getSource().sendSuccess(() -> Component.literal("Nothing is shared on the server yet: /golem share server <name> shares one of yours"), false);
+			return 0;
+		}
+		MutableComponent out = Component.literal("Shared on the server:");
+		for (Shelf.Shared shared : shelf) {
+			out.append("\n").append(Sharing.copyable(shared.program())).append(" by " + shared.authorName() + ": " + shared.text().strip().replace("\n", "; "));
+		}
+		context.getSource().sendSuccess(() -> out, false);
+		return shelf.size();
+	}
+
+	/** {@code /golem shelf use <name>}: gives the golem looked at a program from the server, its own copy. */
+	private static int shelfUse(CommandContext<CommandSourceStack> context) {
+		CopperGolem golem = ownGolem(context.getSource());
+		if (golem == null) return 0;
+		Shelf.Shared shared = shelfNamed(context);
+		if (shared == null) return 0;
+		Programs.Assignment before = Programs.of(golem);
+		Programs.assign(golem, shared.program(), before == null ? golem.blockPosition() : before.home());
+		context.getSource().sendSuccess(() -> Component.literal("It runs " + shared.name() + ", by " + shared.authorName()), false);
+		return 1;
+	}
+
+	/** {@code /golem shelf copy <name>}: keeps a program from the server among the player's own, to change. */
+	private static int shelfCopy(CommandContext<CommandSourceStack> context) {
+		ServerPlayer player = context.getSource().getPlayer();
+		Shelf.Shared shared = player == null ? null : shelfNamed(context);
+		if (shared == null) return 0;
+		boolean[] kept = new boolean[1];
+		Library.Saved saved = Library.keep(player, shared.name(), shared.text(), kept);
+		if (!kept[0]) {
+			context.getSource().sendFailure(Component.literal("Your programs are full: /golem program delete <name> makes room"));
+			return 0;
+		}
+		context.getSource().sendSuccess(() -> Component.literal("Kept as " + saved.name()), false);
+		return 1;
+	}
+
+	/** {@code /golem shelf remove <name>}: takes a program off the server, for who shared it or an operator. */
+	private static int shelfRemove(CommandContext<CommandSourceStack> context) {
+		ServerPlayer player = context.getSource().getPlayer();
+		Shelf.Shared shared = player == null ? null : shelfNamed(context);
+		if (shared == null) return 0;
+		if (!Shelf.mayRemove(player, shared)) {
+			context.getSource().sendFailure(Component.literal("Only " + shared.authorName() + ", who shared it, or an operator takes it off"));
+			return 0;
+		}
+		Shelf.remove(context.getSource().getServer(), shared.id());
+		context.getSource().sendSuccess(() -> Component.literal("Took " + shared.name() + " off the server"), false);
+		return 1;
+	}
+
+	/** {@code /golem share server <name>}: puts one of the player's programs on the server, or updates it there. */
+	private static int publish(CommandContext<CommandSourceStack> context) {
+		ServerPlayer player = context.getSource().getPlayer();
+		if (player == null) return 0;
+		Library.Saved saved = named(player, StringArgumentType.getString(context, "name"), false);
+		if (saved == null) {
+			context.getSource().sendFailure(Component.literal("You have no program of that name to share; Sort is built in"));
+			return 0;
+		}
+		String why = Shelf.publish(player, saved);
+		if (why != null) {
+			context.getSource().sendFailure(Component.literal(why));
+			return 0;
+		}
+		context.getSource().sendSuccess(() -> Component.literal(saved.name() + " is on the server for everyone"), false);
+		return 1;
+	}
+
+	/** {@code /golem share <player> <name>}: offers another player a copy of one of the player's programs. */
+	private static int share(CommandContext<CommandSourceStack> context) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		ServerPlayer player = context.getSource().getPlayer();
+		if (player == null) return 0;
+		ServerPlayer other = net.minecraft.commands.arguments.EntityArgument.getPlayer(context, "player");
+		Library.Saved saved = named(player, StringArgumentType.getString(context, "name"), true);
+		if (saved == null || other == player) {
+			context.getSource().sendFailure(Component.literal(other == player ? "That is you" : "You have no program of that name: /golem programs lists them"));
+			return 0;
+		}
+		Sharing.offer(player, other, saved);
+		context.getSource().sendSuccess(() -> Component.literal("Offered " + saved.name() + " to " + other.getGameProfile().name()), false);
+		return 1;
 	}
 
 	private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> names(
@@ -56,15 +184,15 @@ final class GolemCommand {
 	private static int list(CommandContext<CommandSourceStack> context) {
 		ServerPlayer player = context.getSource().getPlayer();
 		if (player == null) return 0;
-		StringBuilder out = new StringBuilder();
+		MutableComponent out = Component.empty();
 		for (Library.Saved saved : Library.all(player)) {
-			out.append(saved.name()).append(saved.isSort() ? " (built in)" : "")
+			out.append(Sharing.copyable(saved)).append(saved.isSort() ? " (built in)" : "")
 				.append(saved.colour() == null ? "" : " [" + saved.colour().getSerializedName().replace('_', ' ') + "]")
-				.append(": ").append(saved.text().strip().replace("\n", "; ")).append('\n');
+				.append(": " + saved.text().strip().replace("\n", "; ") + "\n");
 		}
 		int room = Library.most(player.level().getServer()) - Library.own(player).size();
-		out.append(Math.max(0, room)).append(" more may be kept");
-		context.getSource().sendSuccess(() -> Component.literal(out.toString()), false);
+		out.append(Math.max(0, room) + " more may be kept");
+		context.getSource().sendSuccess(() -> out, false);
 		return Library.own(player).size();
 	}
 
@@ -117,9 +245,18 @@ final class GolemCommand {
 		Programs.Assignment assignment = Programs.of(golem);
 		String failed = Programs.lastFailure(golem);
 		Library.Saved program = assignment == null ? Library.SORT : assignment.program();
-		context.getSource().sendSuccess(() -> Component.literal(program.name() + ":\n" + program.text().strip()
+		context.getSource().sendSuccess(() -> Sharing.copyable(program).copy().append(":\n" + program.text().strip()
 			+ (failed == null ? "" : "\nLast run stopped at " + failed)), false);
 		return 1;
+	}
+
+	/** {@code /golem program keep <offer>}: keeps a program another player shared, from the chat line offering it. */
+	private static int keep(CommandContext<CommandSourceStack> context) {
+		ServerPlayer player = context.getSource().getPlayer();
+		if (player == null) return 0;
+		if (Sharing.keep(player, com.mojang.brigadier.arguments.StringArgumentType.getString(context, "offer"))) return 1;
+		context.getSource().sendFailure(Component.literal("That offer has run out, or was answered"));
+		return 0;
 	}
 
 	private static int set(CommandContext<CommandSourceStack> context) {

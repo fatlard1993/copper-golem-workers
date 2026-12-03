@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DraftTest {
 
@@ -60,5 +61,18 @@ class DraftTest {
 	void linesInsideRepeatsAndIfsAreDeeper() {
 		Draft draft = new Draft("repeat 2\nif holding any\nsort\nelse\nwait 5\nend\nend\nsort");
 		assertEquals(List.of(0, 1, 2, 1, 2, 1, 0, 0), draft.depths());
+	}
+
+	@Test
+	void aProgramCopiedOutPastesBackIntoOneLine() {
+		String text = "repeat 2\n  take any from 1 2 3\n  put any into nearest chest\nend\n";
+		String line = Draft.oneLine(text);
+		assertEquals("repeat 2; take any from 1 2 3; put any into nearest chest; end", line);
+		Draft pasted = new Draft("wait 20\n");
+		pasted.add("");
+		pasted.set(1, line);
+		assertEquals("wait 20\nrepeat 2\ntake any from 1 2 3\nput any into nearest chest\nend\n", pasted.text());
+		assertTrue(pasted.parse().ok());
+		assertEquals(new Draft(text).text(), new Draft(line).text());
 	}
 }

@@ -25,7 +25,7 @@ public final class Draft {
 
 	public Draft(String text) {
 		this.lines = new ArrayList<>();
-		for (String line : text.split("\\R")) {
+		for (String line : text.split("\\R|;")) {
 			if (!line.isBlank()) this.lines.add(line.strip());
 		}
 	}
@@ -66,8 +66,27 @@ public final class Draft {
 		return depths;
 	}
 
+	/**
+	 * Sets a line's text. Text with {@code ;} in it is several lines, as a program copied out of the game
+	 * is written: pasted into one line, it becomes those lines.
+	 */
 	public void set(int line, String text) {
-		if (line >= 0 && line < this.lines.size()) this.lines.set(line, text);
+		if (line < 0 || line >= this.lines.size()) return;
+		if (!text.contains(";")) {
+			this.lines.set(line, text);
+			return;
+		}
+		List<String> pasted = new ArrayList<>();
+		for (String part : text.split(";")) {
+			if (!part.isBlank()) pasted.add(part.strip());
+		}
+		this.lines.remove(line);
+		this.lines.addAll(line, pasted.subList(0, Math.min(pasted.size(), Program.MOST_STEPS + 1 - this.lines.size())));
+	}
+
+	/** The program as one line, steps between {@code ;}: what is copied out of the game, and pasted or typed back in. */
+	public static String oneLine(String text) {
+		return String.join("; ", new Draft(text).lines);
 	}
 
 	public void add(String text) {

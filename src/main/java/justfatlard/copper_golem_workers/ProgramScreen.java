@@ -53,6 +53,8 @@ public final class ProgramScreen {
 	/** The width of a row inside the list, leaving room for its scrollbar. */
 	private static final int LINE = INNER - 8;
 	private static final int NAME_LENGTH = 24;
+	/** A line in the text view takes a whole program pasted in as one line, steps between {@code ;}. */
+	private static final String PASTE_LENGTH = "8192";
 
 	private static final String INK = "#FF404040";
 	private static final String FAINT = "#FF707070";
@@ -84,6 +86,8 @@ public final class ProgramScreen {
 	private static final class Working {
 		final UUID id;
 		Library.@Nullable Saved saved;
+		/** Set for a program on the server's shelf: read, run and copied here, never changed. */
+		Shelf.@Nullable Shared shared;
 		Draft draft;
 		String name;
 		@Nullable DyeColor colour;
@@ -106,8 +110,24 @@ public final class ProgramScreen {
 			return new Working(saved.id(), saved, saved.name(), saved.colour(), saved.text());
 		}
 
+		static Working of(Shelf.Shared shared) {
+			Working working = new Working(shared.id(), null, shared.name(), shared.colour(), shared.text());
+			working.shared = shared;
+			return working;
+		}
+
 		boolean isSort() {
 			return Library.SORT_ID.equals(this.id);
+		}
+
+		/** Sort, or one on the server's shelf: neither is the player's to change. */
+		boolean fixed() {
+			return this.isSort() || this.shared != null;
+		}
+
+		/** Unsaved work of the player's own: not Sort or a shelf one, which are never saved here. */
+		boolean unsaved() {
+			return !this.fixed() && this.saved == null;
 		}
 
 		boolean changed() {
@@ -124,6 +144,10 @@ public final class ProgramScreen {
 		View view = View.BLOCKS;
 		int scroll;
 		boolean confirmingDelete;
+		/** The chips show the server's shelf instead of the player's own programs. */
+		boolean shelf;
+		/** The palette's place shows who and where to share the program with. */
+		boolean sharing;
 		@Nullable String said;
 		@Nullable String screenId;
 
@@ -164,9 +188,13 @@ public final class ProgramScreen {
 	/** The programs shown as chips: Sort, the player's own, then new ones not yet saved. */
 	private static List<Working> chips(ServerPlayer player, Editing editing) {
 		List<Working> chips = new ArrayList<>();
+		if (editing.shelf) {
+			for (Shelf.Shared shared : Shelf.all(player.level().getServer())) chips.add(working(player, editing, shared.id()));
+			return chips;
+		}
 		for (Library.Saved saved : Library.all(player)) chips.add(working(player, editing, saved.id()));
 		for (Working working : editing.working.values()) {
-			if (working.saved == null || Library.find(player, working.id) == null) {
+			if (!working.fixed() && (working.saved == null || Library.find(player, working.id) == null)) {
 				if (!chips.contains(working)) chips.add(working);
 			}
 		}
@@ -178,8 +206,9 @@ public final class ProgramScreen {
 		Working working = editing.working.get(id);
 		if (working != null) return working;
 		Library.Saved saved = Library.find(player, id);
-		if (saved == null) return null;
-		working = Working.of(saved);
+		Shelf.Shared shared = saved == null ? Shelf.find(player.level().getServer(), id) : null;
+		if (saved == null && shared == null) return null;
+		working = saved != null ? Working.of(saved) : Working.of(shared);
 		editing.working.put(id, working);
 		return working;
 	}
@@ -196,7 +225,7 @@ public final class ProgramScreen {
 		CopperGolem golem = editing == null ? null : golem(player, editing);
 		if (editing == null || golem == null) return;
 		Working current = selected(player, editing);
-		boolean readOnly = current.isSort();
+		boolean readOnly = current.fixed();
 		List<String> lines = current.draft.lines();
 		Set<Integer> bad = current.draft.badLines();
 		List<Integer> depths = current.draft.depths();
@@ -208,17 +237,24 @@ public final class ProgramScreen {
 		List<Working> chips = chips(player, editing);
 		boolean room = ownCount(player, editing) < Library.most(player.level().getServer());
 		int perRow = INNER / (CHIP + 2);
-		int count = chips.size() + (room ? 1 : 0);
+		boolean adds = room && !editing.shelf;
+		int count = chips.size() + (adds ? 1 : 0) + 1;
 		UUID running = Programs.idOf(golem);
 		for (int i = 0; i < count; i++) {
 			int x = PAD + (i % perRow) * (CHIP + 2);
 			int chipY = y + (i / perRow) * (CHIP + 3);
+			if (i == count - 1) {
+				over.add(button("shelf", x, chipY, CHIP, CHIP, editing.shelf ? "←" : "≡",
+					editing.shelf ? "Back to your programs" : "Programs shared on the server, for anyone to run or copy"));
+				continue;
+			}
 			if (i == chips.size()) {
 				over.add(button("new", x, chipY, CHIP, CHIP, "+", "A new program"));
 				continue;
 			}
 			Working chip = chips.get(i);
-			String tip = chip.name + (chip.id.equals(running) ? " (this golem runs it)" : "") + (chip.changed() && !chip.isSort() ? " (not saved)" : "");
+			String tip = chip.name + (chip.shared != null ? ", by " + chip.shared.authorName() : "") + (chip.id.equals(running) ? " (this golem runs it)" : "")
+				+ (chip.changed() && !chip.fixed() ? " (not saved)" : "");
 			ComponentBuilder button = button("pick:" + chip.id, x, chipY, CHIP, CHIP, initial(chip.name), tip)
 				.prop(ComponentType.PROP_ACCENT, hex(chip.colour));
 			if (chip.id.equals(editing.selected)) button.prop(ComponentType.PROP_STYLE, "pressed");
@@ -229,14 +265,18 @@ public final class ProgramScreen {
 
 		// The chosen program's name, colour, and what can be done to it as a whole.
 		over.add(input("name", PAD, y + 1, 96, current.name, !readOnly).prop(ComponentType.PROP_MAX_LENGTH, String.valueOf(NAME_LENGTH)));
-		over.add(button("colour", PAD + 99, y, 18, BUTTON, "■", readOnly ? "Sort wears plain copper"
+		over.add(button("colour", PAD + 99, y, 18, BUTTON, "■", readOnly ? (current.shared != null ? "Shared by " + current.shared.authorName() : "Sort wears plain copper")
 				: "Its colour, on the knob of its golems' rods: " + (current.colour == null ? "copper" : current.colour.getSerializedName().replace('_', ' ')) + ". Click for the next")
 			.prop(ComponentType.PROP_ACCENT, hex(current.colour)).prop(ComponentType.PROP_ENABLED, String.valueOf(!readOnly)));
 		over.add(button("copy", PAD + 120, y, 34, BUTTON, "Copy", room ? "A new program, the same as this one" : "Your programs are full")
 			.prop(ComponentType.PROP_ENABLED, String.valueOf(room)));
-		over.add(button("delete", PAD + 157, y, 46, BUTTON, editing.confirmingDelete ? "Sure?" : "Delete",
-				readOnly ? "Sort is built in" : editing.confirmingDelete ? "Click again to delete it for good" : "Delete this program")
-			.prop(ComponentType.PROP_ENABLED, String.valueOf(!readOnly)));
+		boolean removable = current.shared != null && Shelf.mayRemove(player, current.shared);
+		over.add(button("delete", PAD + 157, y, 46, BUTTON, editing.confirmingDelete ? "Sure?" : current.shared != null ? "Remove" : "Delete",
+				current.shared != null ? (removable ? editing.confirmingDelete ? "Click again to take it off the server" : "Take it off the server" : "Only who shared it, or an operator, takes it off")
+				: readOnly ? "Sort is built in" : editing.confirmingDelete ? "Click again to delete it for good" : "Delete this program")
+			.prop(ComponentType.PROP_ENABLED, String.valueOf(!readOnly || removable)));
+		ComponentBuilder share = button("share", PAD + 206, y, 40, BUTTON, "Share", "Give a copy to another player, put it on the server for everyone, or copy it as text");
+		over.add(editing.sharing ? share.prop(ComponentType.PROP_STYLE, "pressed") : share);
 		over.add(tab("view:blocks", WIDTH - PAD - 92, y, 48, "Blocks", editing.view == View.BLOCKS));
 		over.add(tab("view:text", WIDTH - PAD - 42, y, 42, "Text", editing.view == View.TEXT));
 		y += BUTTON + 4;
@@ -258,8 +298,29 @@ public final class ProgramScreen {
 		int listY = y;
 		y += rows * ROW + 4;
 
-		if (readOnly) {
-			over.add(text("readonly", PAD, y + 4, "Built in: copy it to make one you can change.", FAINT));
+		if (editing.sharing) {
+			// Rows of six, as the verbs: copy as text, the server, everyone else on, and back.
+			int perRow2 = 6;
+			int w = (INNER - 2 * (perRow2 - 1)) / perRow2;
+			List<ComponentBuilder> choices = new ArrayList<>();
+			choices.add(button("text-out", 0, 0, w, BUTTON, "As text", "Its steps on one line, to copy from chat: paste them into a line of the text view, or anywhere outside the game"));
+			boolean publishable = !current.fixed() && current.saved != null && !current.changed();
+			choices.add(button("publish", 0, 0, w, BUTTON, "Server", current.fixed() ? "Only your own programs go on the server"
+					: publishable ? "Put it on the server, for anyone to run or copy whenever they like" : "Save it first")
+				.prop(ComponentType.PROP_ENABLED, String.valueOf(publishable)));
+			for (ServerPlayer other : player.level().getServer().getPlayerList().getPlayers()) {
+				if (other == player || choices.size() >= 3 * perRow2 - 1) continue;
+				String name = other.getGameProfile().name();
+				choices.add(button("give:" + other.getUUID(), 0, 0, w, BUTTON, name, "Offer " + name + " a copy, to keep or turn down"));
+			}
+			choices.add(button("share", 0, 0, w, BUTTON, "Back", "Back to the steps"));
+			for (int i = 0; i < choices.size(); i++) {
+				over.add(choices.get(i).bounds(PAD + (i % perRow2) * (w + 2), y + (i / perRow2) * (BUTTON + 2), w, BUTTON));
+			}
+			y += (choices.size() + perRow2 - 1) / perRow2 * (BUTTON + 2);
+		} else if (readOnly) {
+			over.add(text("readonly", PAD, y + 4, current.shared != null ? "Shared by " + current.shared.authorName() + ": copy it to make one you can change."
+				: "Built in: copy it to make one you can change.", FAINT));
 			y += BUTTON + 2;
 		} else if (editing.view == View.BLOCKS) {
 			// Rows of six: any more to a row and "repeat" or "place on" no longer fits its button.
@@ -356,7 +417,7 @@ public final class ProgramScreen {
 		parts.add(mark(i, y, bad));
 		int end = readOnly ? LINE : LINE - 50;
 		if (shape == null) {
-			parts.add(input("line:" + i, 6, y + 2, end - 6, line, !readOnly));
+			parts.add(input("line:" + i, 6, y + 2, end - 6, line, !readOnly).prop(ComponentType.PROP_MAX_LENGTH, PASTE_LENGTH));
 		} else {
 			// Lines inside a repeat or an if sit in from it, as far as they are deep, up to four deep.
 			int indent = 10 * Math.min(depth, 4);
@@ -402,7 +463,7 @@ public final class ProgramScreen {
 		List<ComponentBuilder> parts = new ArrayList<>();
 		int y = i * ROW;
 		parts.add(mark(i, y, bad));
-		parts.add(input("line:" + i, 6, y + 2, (readOnly ? LINE : LINE - 50) - 6, line, !readOnly));
+		parts.add(input("line:" + i, 6, y + 2, (readOnly ? LINE : LINE - 50) - 6, line, !readOnly).prop(ComponentType.PROP_MAX_LENGTH, PASTE_LENGTH));
 		if (!readOnly) controls(parts, i, y);
 		return parts;
 	}
@@ -428,7 +489,7 @@ public final class ProgramScreen {
 
 	private static String said(Editing editing, Working current) {
 		if (editing.said != null) return editing.said;
-		return current.changed() && !current.isSort() ? "Not saved" : "";
+		return current.changed() && !current.fixed() ? "Not saved" : "";
 	}
 
 	private static void pressed(ServerPlayer player, Map<String, String> data) {
@@ -445,7 +506,7 @@ public final class ProgramScreen {
 		String[] parts = id.split(":");
 		editing.said = null;
 		if (!parts[0].equals("delete")) editing.confirmingDelete = false;
-		boolean editable = !current.isSort();
+		boolean editable = !current.fixed();
 		switch (parts[0]) {
 			case "rows" -> editing.scroll = number(data.get(ComponentType.PROP_SCROLL_OFFSET), editing.scroll);
 			case "line" -> {
@@ -494,6 +555,19 @@ public final class ProgramScreen {
 				show(player);
 			}
 			case "delete" -> {
+				if (current.shared != null && Shelf.mayRemove(player, current.shared)) {
+					if (!editing.confirmingDelete) {
+						editing.confirmingDelete = true;
+					} else {
+						editing.confirmingDelete = false;
+						Shelf.remove(player.level().getServer(), current.id);
+						editing.working.remove(current.id);
+						editing.selected = Library.SORT_ID;
+						editing.said = "Taken off the server";
+					}
+					show(player);
+					return;
+				}
 				if (!editable) return;
 				if (!editing.confirmingDelete && current.saved != null) {
 					editing.confirmingDelete = true;
@@ -535,8 +609,8 @@ public final class ProgramScreen {
 				show(player);
 			}
 			case "run" -> {
-				if (current.isSort() || !current.changed() || save(player, editing, current)) {
-					Library.Saved program = current.isSort() ? Library.SORT : current.saved;
+				if (current.fixed() || !current.changed() || save(player, editing, current)) {
+					Library.Saved program = current.isSort() ? Library.SORT : current.shared != null ? current.shared.program() : current.saved;
 					Programs.Assignment before = Programs.of(golem);
 					Programs.assign(golem, program, before == null ? golem.blockPosition() : before.home());
 					editing.said = "It runs " + program.name();
@@ -552,6 +626,54 @@ public final class ProgramScreen {
 					EDITING.get(player.getUUID()).said = "Not now: busy";
 					show(player);
 				}
+			}
+			case "shelf" -> {
+				editing.shelf = !editing.shelf;
+				List<Working> shown = chips(player, editing);
+				editing.selected = shown.isEmpty() ? Library.SORT_ID : shown.getFirst().id;
+				if (editing.shelf && shown.isEmpty()) editing.said = "Nothing shared on the server yet";
+				editing.scroll = 0;
+				show(player);
+			}
+			case "share" -> {
+				editing.sharing = !editing.sharing;
+				show(player);
+			}
+			case "text-out" -> {
+				Program.Parsed parsed = current.draft.parse();
+				if (!parsed.ok() || parsed.program().steps().isEmpty()) {
+					editing.said = "Fix red lines first";
+				} else {
+					player.sendSystemMessage(Sharing.copyable(new Library.Saved(current.id, current.name, current.colour, parsed.program().print())));
+					editing.said = "In chat: click [copy]";
+				}
+				show(player);
+			}
+			case "publish" -> {
+				if (!current.fixed() && current.saved != null && !current.changed()) {
+					String why = Shelf.publish(player, current.saved);
+					editing.said = why == null ? "On the server for everyone" : why;
+					editing.sharing = false;
+				}
+				show(player);
+			}
+			case "give" -> {
+				ServerPlayer other = null;
+				try {
+					other = player.level().getServer().getPlayerList().getPlayer(UUID.fromString(parts[1]));
+				} catch (IllegalArgumentException ignored) {
+				}
+				Program.Parsed parsed = current.draft.parse();
+				if (other == null) {
+					editing.said = "They are not on any more";
+				} else if (!parsed.ok() || parsed.program().steps().isEmpty()) {
+					editing.said = "Fix red lines first";
+				} else {
+					Sharing.offer(player, other, new Library.Saved(current.id, current.name, current.colour, parsed.program().print()));
+					editing.said = "Offered to " + other.getGameProfile().name();
+					editing.sharing = false;
+				}
+				show(player);
 			}
 			case "close" -> {
 				PandoricalApi.screens().close(player, editing.screenId);
@@ -604,7 +726,7 @@ public final class ProgramScreen {
 	private static int ownCount(ServerPlayer player, Editing editing) {
 		int count = Library.own(player).size();
 		for (Working working : editing.working.values()) {
-			if (working.saved == null) count++;
+			if (working.unsaved()) count++;
 		}
 		return count;
 	}
