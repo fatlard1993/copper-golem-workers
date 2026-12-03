@@ -49,15 +49,36 @@ sort
 |---|---|
 | `take <item> from <where>` | Takes a whole stack from a container. Needs an empty hand |
 | `put <item> into <where>` | Puts what it holds into a container |
+| `pick up <item> near <where>` | Walks to items lying on the ground around a place and picks them up, as many as its hand holds. Ones just dropped, wool a moment off a sheep, it waits beside until they may be picked up. With none there, it goes straight on |
 | `throw toward <where>` | Throws the whole stack it holds to land there: into a hopper, onto a farm, at your feet |
 | `use <where>` | Uses a block as your hand would: presses a button, flips a lever. Programs that say `press` or `flip` still read |
 | `break <where>` | Breaks a block as a copper pickaxe does: as slowly, and with drops only where a copper pickaxe gets them. What drops lands in its hand |
 | `place <where>` | Places the block it holds |
+| `place on <where>` | Places the block it holds on top of a block, where there is room: `place on nearest grass_block` plants a sapling on the nearest grass with nothing above it |
 | `walk to <where>` | Walks there, onto a pressure plate or just to be there |
 | `wait <ticks>` | Stands still |
 | `sort` | Files what it holds, as a sorting golem would |
 
 An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. For taking and putting, nearest means the nearest container that can do it. Bare names are Minecraft's.
+
+A tree farm:
+
+```
+repeat 8
+  if nearest #logs is #logs
+    break nearest #logs
+    put any into nearest chest
+  end
+end
+pick up #saplings near nearest #dirt
+if holding #saplings
+  place on nearest #dirt
+end
+```
+
+(A tree turns the grass under it to dirt, and `#dirt` takes either.)
+
+A golem reaches three blocks up from where it stands, and cuts one log at a time: a taller trunk keeps its top. Build its farm for its reach, with somewhere to stand higher beside each trunk or trees kept short.
 
 ### Repeats and Choices
 

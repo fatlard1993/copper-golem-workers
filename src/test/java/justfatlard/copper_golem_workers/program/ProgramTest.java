@@ -17,6 +17,8 @@ class ProgramTest {
 			take #logs from nearest chest
 			put any into 10 64 -3
 			throw toward nearest hopper
+			pick up #saplings near nearest #logs
+			place on nearest grass_block
 			use nearest #buttons
 			use 1 2 3
 			break nearest stone
@@ -27,7 +29,7 @@ class ProgramTest {
 			""";
 		Program.Parsed parsed = Program.parse(text);
 		assertTrue(parsed.ok(), parsed.problems().toString());
-		assertEquals(10, parsed.program().steps().size());
+		assertEquals(12, parsed.program().steps().size());
 		assertEquals(text, parsed.program().print());
 		assertEquals(parsed.program(), Program.parse(parsed.program().print()).program());
 	}
@@ -143,9 +145,9 @@ class ProgramTest {
 
 	@Test
 	void everyBadLineIsReportedWithItsNumber() {
-		Program.Parsed parsed = Program.parse("dance\ntake from chest\nwait 0\nput any into 1 2\nbreak nearest Not An Id\nthrow 1 2 3");
+		Program.Parsed parsed = Program.parse("dance\ntake from chest\nwait 0\nput any into 1 2\nbreak nearest Not An Id\nthrow 1 2 3\npick #saplings near 1 2 3\npick up dirt 1 2 3");
 		assertFalse(parsed.ok());
-		assertEquals(List.of(1, 2, 3, 4, 5, 6), parsed.problems().stream().map(Program.Problem::line).toList());
+		assertEquals(List.of(1, 2, 3, 4, 5, 6, 7, 8), parsed.problems().stream().map(Program.Problem::line).toList());
 		assertTrue(parsed.program().steps().isEmpty());
 	}
 

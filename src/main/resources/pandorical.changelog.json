@@ -7,6 +7,7 @@
 			"Sneak and right-click your own golem with an empty hand to open its programs; a plain right-click is the game's again, taking what the golem holds.",
 			"Record, in the program screen, makes you the golem to show it what to do, and when you finish the screen opens on the program you showed it, to change or run. On a client without the screen, sneak-using your golem still makes you it.",
 			"A new step, throw toward <where>: the golem throws the whole stack it holds to land there. Pressing the drop key while you are the golem records it.",
+			"Two new steps for farms: pick up <item> near <where> gathers items lying on the ground into the golem's hand, and place on <where> puts what it holds on top of a block, a sapling on the nearest grass.",
 			"press and flip are one step now, use <where>: it presses a button or flips a lever, whichever the block is. Programs that say press or flip still read.",
 			"repeat <times> ... end runs steps a number of times, and if <condition> ... else ... end runs them only when the condition holds: what a block is, a crop grown, a container full, empty or holding so many of something, how strong its power is, a player or mob near, items on the ground, day, night, rain, or the golem hurt or weathered; or not."
 		],

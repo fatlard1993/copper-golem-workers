@@ -1,6 +1,7 @@
 package justfatlard.copper_golem_workers;
 
 import java.util.Map;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
 
@@ -185,6 +186,8 @@ final class Runner {
 			case Step.Use use -> this.atBlock(level, golem, use.at(), this::use);
 			case Step.Place place -> this.atBlock(level, golem, place.at(), this::place);
 			case Step.Throw toss -> this.atBlock(level, golem, toss.toward(), this::toss);
+			case Step.PlaceOn on -> this.placeOn(level, golem, on.on());
+			case Step.PickUp pick -> this.pickUp(level, golem, pick.item(), pick.near());
 			case Step.Walk walk -> this.walk(level, golem, walk.to());
 			case Step.Break smash -> this.breaking(level, golem, smash.at());
 			case Step.Repeat repeat -> {
@@ -225,8 +228,9 @@ final class Runner {
 				case "full" -> this.find(level, golem, state.at(), any -> true, (container, pos) -> this.mayLook(level, golem, pos) && full(container)) != null;
 				default -> this.find(level, golem, state.at(), any -> true, (container, pos) -> this.mayLook(level, golem, pos) && container.isEmpty()) != null;
 			};
+			// Anything on the ground counts, to be picked up or not: a question of what is there.
 			case Condition.ItemsNear items -> this.findWhere(level, golem, items.at(), pos ->
-				!level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1.5), item -> item.isAlive()).isEmpty()) != null;
+				!level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(ITEMS_AROUND), ItemEntity::isAlive).isEmpty()) != null;
 			case Condition.Near near -> this.someoneNear(level, golem, near.who());
 			case Condition.Word word -> switch (word.word()) {
 				case "day" -> level.isBrightOutside();
@@ -338,6 +342,102 @@ final class Runner {
 
 	private boolean place(ServerLevel level, CopperGolem golem, BlockPos pos, BlockState state) {
 		return Tool.place(level, golem.getMainHandItem(), pos, golem.getBoundingBox());
+	}
+
+	/**
+	 * The empty space on top of a block, found once as the step starts: the block it names, or the nearest
+	 * of its kind, with room above it. Then placed into as {@code place} places.
+	 */
+	private void placeOn(ServerLevel level, CopperGolem golem, Target on) {
+		if (this.phase == Phase.FIND) {
+			// Not where it stands, for a block it would be inside; a seed or a sapling, nothing to stand in, may go
+			// there: it has often just walked onto that farmland for the seeds lying on it.
+			boolean solid = golem.getMainHandItem().getItem() instanceof net.minecraft.world.item.BlockItem item
+				&& !item.getBlock().defaultBlockState().getCollisionShape(level, golem.blockPosition()).isEmpty();
+			BlockPos ground = this.findWhere(level, golem, on, pos -> !level.getBlockState(pos).isAir()
+				&& level.getBlockState(pos.above()).canBeReplaced() && !(solid && golem.getBoundingBox().intersects(new AABB(pos.above()))));
+			BlockPos spot = ground == null ? null : ground.above();
+			if (spot == null || !Hands.canGetTo(level, golem, spot, level.getBlockState(spot))) {
+				this.fail(level, golem, "it found no open top of that block, or no way to one");
+				return;
+			}
+			this.at = spot;
+			this.phase = Phase.GO;
+			this.ticks = 0;
+		}
+		BlockPos pos = this.at;
+		BlockState state = level.getBlockState(pos);
+		if (Hands.canWork(level, golem, pos, state)) {
+			golem.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+			if (this.place(level, golem, pos, state)) this.next();
+			else this.fail(level, golem, "what it holds will not go there");
+			return;
+		}
+		BehaviorUtils.setWalkAndLookTargetMemories(golem, pos, this.speed, 0);
+		if (++this.ticks > WALK_GIVE_UP) this.fail(level, golem, "it could not get to where the step works");
+	}
+
+	/** How far around a place {@code pick up} and {@code items near} look for items on the ground. */
+	private static final double ITEMS_AROUND = 3;
+
+	/**
+	 * Items on the ground around a place that match, those just dropped included: wool off a sheep a moment
+	 * ago may not be picked up for half a second, and is still what the step is there for. Ones never to be
+	 * picked up, whose delay is all but forever, are left alone.
+	 */
+	private List<ItemEntity> lying(ServerLevel level, BlockPos pos, ItemMatch item) {
+		return level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(ITEMS_AROUND),
+			lying -> lying.isAlive() && ((justfatlard.copper_golem_workers.mixin.ItemEntityAccessor) lying).copperGolemWorkers$pickupDelay() <= SETTLING
+				&& this.matches(item, lying.getItem()));
+	}
+
+	/** Longer than this, an item's pick-up delay is not one of just being dropped. */
+	private static final int SETTLING = 40;
+
+	/**
+	 * Walks to each matching item around the place, nearest first, and takes it into its hand, until none
+	 * is left or the hand takes no more. Nothing there is nothing to do: the step is done, so a loop can
+	 * gather whatever happens to have fallen.
+	 */
+	private void pickUp(ServerLevel level, CopperGolem golem, ItemMatch item, Target near) {
+		if (this.phase == Phase.FIND) {
+			BlockPos around = this.findWhere(level, golem, near, pos -> !this.lying(level, pos, item).isEmpty());
+			if (around == null) {
+				this.next();
+				return;
+			}
+			this.at = around;
+			this.phase = Phase.GO;
+			this.ticks = 0;
+		}
+		ItemStack held = golem.getMainHandItem();
+		List<ItemEntity> fits = this.lying(level, this.at, item).stream()
+			.filter(lying -> held.isEmpty() || ItemStack.isSameItemSameComponents(held, lying.getItem()) && held.getCount() < held.getMaxStackSize())
+			.toList();
+		if (fits.isEmpty()) {
+			this.next();
+			return;
+		}
+		ItemEntity nearest = fits.stream().min(java.util.Comparator.comparingDouble(lying -> golem.distanceToSqr(lying))).get();
+		// A mob's own reach for items, a block out from its body: one lying under a sheep is still in reach beside it.
+		if (golem.getBoundingBox().inflate(1.0, 0.5, 1.0).intersects(nearest.getBoundingBox())) {
+			if (nearest.hasPickUpDelay()) {
+				// Beside it, until it settles.
+				Hands.stand(golem);
+				if (++this.ticks > WALK_GIVE_UP) this.fail(level, golem, "it could not get to the items");
+				return;
+			}
+			ItemStack lying = nearest.getItem();
+			int before = lying.getCount();
+			ItemStack left = Hands.intoHand(golem, lying.copy());
+			golem.take(nearest, before - left.getCount());
+			if (left.isEmpty()) nearest.discard();
+			else nearest.setItem(left);
+			this.ticks = 0;
+			return;
+		}
+		BehaviorUtils.setWalkAndLookTargetMemories(golem, nearest.blockPosition(), this.speed, 0);
+		if (++this.ticks > WALK_GIVE_UP) this.fail(level, golem, "it could not get to the items");
 	}
 
 	/** An empty hand throws nothing and is done, as the drop key with nothing held does nothing. */

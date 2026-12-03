@@ -19,7 +19,7 @@ public final class Draft {
 	public record Shape(String verb, List<String> joins, List<String> fields) {}
 
 	/** Every verb, in the order the blocks view offers them. */
-	public static final List<String> VERBS = List.of("take", "put", "throw", "use", "break", "place", "walk", "wait", "sort", "repeat", "if", "else", "end", "when", "while");
+	public static final List<String> VERBS = List.of("take", "put", "pick up", "throw", "use", "break", "place", "place on", "walk", "wait", "sort", "repeat", "if", "else", "end", "when", "while");
 
 	private final List<String> lines;
 
@@ -110,7 +110,11 @@ public final class Draft {
 		return switch (verb) {
 			case "take" -> split(verb, "from", rest);
 			case "put" -> split(verb, "into", rest);
-			case "use", "break", "place", "wait", "repeat", "if" -> new Shape(verb, List.of(), List.of(String.join(" ", rest)));
+			case "place" -> !rest.isEmpty() && rest.get(0).equalsIgnoreCase("on")
+				? new Shape("place on", List.of(), List.of(String.join(" ", rest.subList(1, rest.size()))))
+				: new Shape(verb, List.of(), List.of(String.join(" ", rest)));
+			case "pick" -> split("pick up", "near", !rest.isEmpty() && rest.get(0).equalsIgnoreCase("up") ? rest.subList(1, rest.size()) : rest);
+			case "use", "break", "wait", "repeat", "if" -> new Shape(verb, List.of(), List.of(String.join(" ", rest)));
 			case "else", "end" -> new Shape(verb, List.of(), List.of());
 			case "press", "flip" -> new Shape("use", List.of(), List.of(String.join(" ", rest)));
 			case "walk" -> new Shape(verb, List.of("to"), List.of(after("to", rest)));
@@ -129,6 +133,8 @@ public final class Draft {
 			case "use" -> "use nearest #buttons";
 			case "walk" -> "walk to " + here;
 			case "throw" -> "throw toward " + here;
+			case "pick up" -> "pick up any near " + here;
+			case "place on" -> "place on nearest grass_block";
 			case "wait" -> "wait 20";
 			case "sort" -> "sort";
 			case "repeat" -> "repeat 2";
@@ -153,7 +159,7 @@ public final class Draft {
 
 	private static String compose(String verb, List<String> joins, List<String> fields) {
 		StringBuilder out = new StringBuilder(verb);
-		if (verb.equals("take") || verb.equals("put")) {
+		if (verb.equals("take") || verb.equals("put") || verb.equals("pick up")) {
 			out.append(' ').append(fields.get(0)).append(' ').append(joins.get(0)).append(' ').append(fields.get(1));
 		} else {
 			for (String join : joins) out.append(' ').append(join);

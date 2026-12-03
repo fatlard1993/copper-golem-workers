@@ -53,7 +53,10 @@ only unlocked and public things.
   between on replay.
 - **Steps**: walk to, take, put, throw toward (the drop key, aimed: the arc lands where it says), use (a button pressed, a lever flipped: one
   verb, since what a hand does is the block's business), step on, break (as a copper
-  pickaxe breaks, at its tier and speed), place, wait, and built-ins such as
+  pickaxe breaks, at its tier and speed), place, place on (the room on top of
+  a block: a sapling on grass), pick up (items on the ground, walked to,
+  and waited beside while just dropped; never ones the game keeps from
+  being picked up), wait, and built-ins such as
   sort.
 - **Targets**: an exact position, or the nearest block matching a block id or
   tag. Every block match anywhere takes an id or a tag.
