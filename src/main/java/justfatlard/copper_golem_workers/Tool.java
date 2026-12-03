@@ -60,10 +60,10 @@ public final class Tool {
 		return context.getClickedPos();
 	}
 
-	/** Places the block in {@code held} at {@code pos}, using one up. Not where {@code standing} is. */
+	/** Places the block in {@code held} at {@code pos}, using one up. Not where {@code standing} is, unless nothing could stand in it. */
 	public static boolean place(ServerLevel level, ItemStack held, BlockPos pos, AABB standing) {
 		if (!(held.getItem() instanceof BlockItem block)) return false;
-		if (standing.intersects(new AABB(pos))) return false;
+		if (standing.intersects(new AABB(pos)) && !block.getBlock().defaultBlockState().getCollisionShape(level, pos).isEmpty()) return false;
 		BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
 		BlockPlaceContext context = new BlockPlaceContext(level, null, InteractionHand.MAIN_HAND, held, hit);
 		if (!context.replacingClickedOnBlock()) return false;

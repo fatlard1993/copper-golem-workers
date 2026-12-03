@@ -46,6 +46,22 @@ public sealed interface Step {
 		}
 	}
 
+	/** Pick up matching items lying around a place, as many as its hand holds. */
+	record PickUp(ItemMatch item, Target near) implements Step {
+		@Override
+		public String toString() {
+			return "pick up " + this.item + " near " + this.near;
+		}
+	}
+
+	/** Place the block it holds on top of a block, in the empty space above it: a sapling on grass, a torch on a post. */
+	record PlaceOn(Target on) implements Step {
+		@Override
+		public String toString() {
+			return "place on " + this.on;
+		}
+	}
+
 	/** Throw the whole stack it holds toward a block, as a player throws with the drop key. */
 	record Throw(Target toward) implements Step {
 		@Override

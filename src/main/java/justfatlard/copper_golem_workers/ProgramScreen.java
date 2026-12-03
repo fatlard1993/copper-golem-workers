@@ -62,18 +62,18 @@ public final class ProgramScreen {
 
 	/** The colour down the edge of a step, by what kind of thing it does. */
 	private static final Map<String, String> ACCENT = Map.ofEntries(
-		Map.entry("take", "#4A90D9"), Map.entry("put", "#4A90D9"), Map.entry("sort", "#4A90D9"), Map.entry("throw", "#4A90D9"),
+		Map.entry("take", "#4A90D9"), Map.entry("put", "#4A90D9"), Map.entry("sort", "#4A90D9"), Map.entry("throw", "#4A90D9"), Map.entry("pick up", "#4A90D9"),
 		Map.entry("use", "#D94A4A"),
-		Map.entry("break", "#B07A3A"), Map.entry("place", "#B07A3A"),
+		Map.entry("break", "#B07A3A"), Map.entry("place", "#B07A3A"), Map.entry("place on", "#B07A3A"),
 		Map.entry("walk", "#5AAA5A"), Map.entry("wait", "#8A8A8A"),
 		Map.entry("repeat", "#9A5AD9"), Map.entry("if", "#9A5AD9"), Map.entry("else", "#9A5AD9"), Map.entry("end", "#9A5AD9"),
 		Map.entry("when", "#C8A020"), Map.entry("while", "#C8A020"));
 
 	/** A verb's own words, a darker shade of its accent: the accent itself is too light to read on the panel. */
 	private static final Map<String, String> INKS = Map.ofEntries(
-		Map.entry("take", "#FF2A5FA0"), Map.entry("put", "#FF2A5FA0"), Map.entry("sort", "#FF2A5FA0"), Map.entry("throw", "#FF2A5FA0"),
+		Map.entry("take", "#FF2A5FA0"), Map.entry("put", "#FF2A5FA0"), Map.entry("sort", "#FF2A5FA0"), Map.entry("throw", "#FF2A5FA0"), Map.entry("pick up", "#FF2A5FA0"),
 		Map.entry("use", "#FFA02828"),
-		Map.entry("break", "#FF7A5020"), Map.entry("place", "#FF7A5020"),
+		Map.entry("break", "#FF7A5020"), Map.entry("place", "#FF7A5020"), Map.entry("place on", "#FF7A5020"),
 		Map.entry("walk", "#FF2F7A2F"), Map.entry("wait", "#FF555555"),
 		Map.entry("repeat", "#FF6A2FA0"), Map.entry("if", "#FF6A2FA0"), Map.entry("else", "#FF6A2FA0"), Map.entry("end", "#FF6A2FA0"),
 		Map.entry("when", "#FF8A6A00"), Map.entry("while", "#FF8A6A00"));
@@ -241,7 +241,8 @@ public final class ProgramScreen {
 		over.add(tab("view:text", WIDTH - PAD - 42, y, 42, "Text", editing.view == View.TEXT));
 		y += BUTTON + 4;
 
-		int rows = Math.max(3, Math.min(8, (PandoricalApi.screens().viewport(player).height() - y - 90) / ROW));
+		// Below the list: three rows of verbs, the problem line and the bottom buttons.
+		int rows = Math.max(3, Math.min(8, (PandoricalApi.screens().viewport(player).height() - y - 110) / ROW));
 		List<ComponentDef> rowDefs = new ArrayList<>();
 		for (int i = 0; i < lines.size(); i++) {
 			List<ComponentBuilder> parts = editing.view == View.BLOCKS ? block(i, lines.get(i), depths.get(i), bad.contains(i), readOnly) : textLine(i, lines.get(i), bad.contains(i), readOnly);
@@ -261,8 +262,8 @@ public final class ProgramScreen {
 			over.add(text("readonly", PAD, y + 4, "Built in: copy it to make one you can change.", FAINT));
 			y += BUTTON + 2;
 		} else if (editing.view == View.BLOCKS) {
-			// Two rows: sixteen verbs in one would be too narrow for their names.
-			int perVerbRow = (Draft.VERBS.size() + 1) / 2;
+			// Rows of six: any more to a row and "repeat" or "place on" no longer fits its button.
+			int perVerbRow = 6;
 			int w = (INNER - 2 * (perVerbRow - 1)) / perVerbRow;
 			for (int i = 0; i < Draft.VERBS.size(); i++) {
 				String verb = Draft.VERBS.get(i);
@@ -270,7 +271,7 @@ public final class ProgramScreen {
 					hint(verb))
 					.prop(ComponentType.PROP_ACCENT, ACCENT.get(verb)));
 			}
-			y += 2 * (BUTTON + 2);
+			y += (Draft.VERBS.size() + perVerbRow - 1) / perVerbRow * (BUTTON + 2);
 		} else {
 			over.add(button("add:line", PAD, y, 60, BUTTON, "+ Line", "Add an empty line at the end"));
 			y += BUTTON + 2;
@@ -308,6 +309,8 @@ public final class ProgramScreen {
 	private static String hint(String verb) {
 		return switch (verb) {
 			case "when", "while" -> "Say when it runs: " + verb + " a block is powered";
+			case "pick up" -> "Walk to items lying around a place and pick them up, as many as its hand holds";
+			case "place on" -> "Place what it holds on top of a block, where there is room: a sapling on grass";
 			case "repeat" -> "Run the steps between this and its end a number of times";
 			case "if" -> "Run the steps between this and its else or end only when something holds: a block is or has something, is grown, full or empty, powered, someone is near, day, raining, hurt; or not";
 			case "else" -> "Inside an if: the steps after this run when it does not hold";
@@ -357,13 +360,14 @@ public final class ProgramScreen {
 		} else {
 			// Lines inside a repeat or an if sit in from it, as far as they are deep, up to four deep.
 			int indent = 10 * Math.min(depth, 4);
-			parts.add(new ComponentBuilder("verb:" + i, ComponentType.TEXT).bounds(6 + indent, y + 7, 34, 9)
+			parts.add(new ComponentBuilder("verb:" + i, ComponentType.TEXT).bounds(6 + indent, y + 7, 40, 9)
 				.prop(ComponentType.PROP_TEXT, shape.verb()).prop(ComponentType.PROP_COLOR, INKS.get(shape.verb())));
-			int x = 42 + indent;
+			// Past the longest verb, "place on".
+			int x = 48 + indent;
 			int room = end - x;
 			List<String> fields = shape.fields();
 			switch (shape.verb()) {
-				case "take", "put" -> {
+				case "take", "put", "pick up" -> {
 					parts.add(input("f:" + i + ":0", x, y + 2, 74, fields.get(0), !readOnly));
 					parts.add(text("join:" + i, x + 78, y + 7, shape.joins().get(0), INK));
 					parts.add(input("f:" + i + ":1", x + 104, y + 2, room - 104, fields.get(1), !readOnly));

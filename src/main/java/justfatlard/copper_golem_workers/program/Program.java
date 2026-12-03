@@ -182,7 +182,12 @@ public record Program(Trigger trigger, List<Step> steps) {
 			// press and flip were the two halves of use before it, and programs saved then still say them.
 			case "use", "press", "flip" -> new Step.Use(target(w, 1));
 			case "break" -> new Step.Break(target(w, 1));
-			case "place" -> new Step.Place(target(w, 1));
+			case "place" -> w.length > 1 && w[1].equals("on") ? new Step.PlaceOn(target(w, 2)) : new Step.Place(target(w, 1));
+			case "pick" -> {
+				String usage = "pick up <item> near <where>";
+				if (w.length < 5 || !w[1].equals("up") || !w[3].equals("near")) throw new IllegalArgumentException(usage);
+				yield new Step.PickUp(ItemMatch.parse(w[2]), target(w, 4));
+			}
 			case "throw" -> {
 				if (w.length < 2 || !w[1].equals("toward")) throw new IllegalArgumentException("throw toward <where>");
 				yield new Step.Throw(target(w, 2));
@@ -216,7 +221,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 				if (w.length != 1) throw new IllegalArgumentException("end takes nothing after it");
 				yield new Step.End();
 			}
-			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, throw, use, break, place, walk, wait, sort, repeat, if, else, end, or when/while powered");
+			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, pick up, throw, use, break, place, place on, walk, wait, sort, repeat, if, else, end, or when/while powered");
 		};
 	}
 
