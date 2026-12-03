@@ -14,17 +14,26 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The program a golem runs in place of sorting, and home: where it stood when it was given the
- * program, where it goes back to when a run fails. Saved as the program's text, the form a player
- * reads and edits; parsed when first run.
+ * program, where it goes back to when a run fails. None is Sort.
+ *
+ * <p>The golem keeps its own copy of the program, by id, so it works on while its owner is away.
+ * When its owner saves the program, every golem of theirs that is loaded takes the new text at once;
+ * one that was not loaded takes it when it next looks, while its owner is online. A program its owner
+ * deleted is left running on a golem that was not loaded to hear of it, rather than taken from a
+ * golem that may be mid-job.
  */
 public final class Programs {
 	private Programs() {}
 
-	public record Assignment(String text, BlockPos home) {
+	public record Assignment(Library.Saved program, BlockPos home) {
 		static final Codec<Assignment> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-			Codec.STRING.fieldOf("text").forGetter(Assignment::text),
+			Library.Saved.CODEC.fieldOf("program").forGetter(Assignment::program),
 			BlockPos.CODEC.fieldOf("home").forGetter(Assignment::home)
 		).apply(instance, Assignment::new));
+
+		public String text() {
+			return this.program.text();
+		}
 	}
 
 	public static final AttachmentType<Assignment> PROGRAM = AttachmentRegistry.createPersistent(Main.id("program"), Assignment.CODEC);
@@ -40,6 +49,8 @@ public final class Programs {
 	public static @Nullable Program programOf(CopperGolem golem) {
 		Assignment assignment = of(golem);
 		if (assignment == null) return null;
+		// Every saved edit is a new text; forgetting them all now and then keeps the cache to the programs in use.
+		if (PARSED.size() > 256) PARSED.clear();
 		Program program = PARSED.computeIfAbsent(assignment.text(), text -> {
 			Program.Parsed parsed = Program.parse(text);
 			return parsed.ok() ? parsed.program() : new Program(java.util.List.of());
@@ -47,19 +58,65 @@ public final class Programs {
 		return program.steps().isEmpty() ? null : program;
 	}
 
-	/** Gives the golem {@code program}, homed where it stands. */
+	/** Gives the golem {@code program}, in no library, homed where it stands. */
 	public static void assign(CopperGolem golem, Program program) {
-		assign(golem, program, golem.blockPosition());
+		assign(golem, new Library.Saved(java.util.UUID.randomUUID(), "Typed", null, program.print()), golem.blockPosition());
 	}
 
-	public static void assign(CopperGolem golem, Program program, BlockPos home) {
-		golem.setAttached(PROGRAM, new Assignment(program.print(), home));
+	/** Gives the golem {@code program}, or Sort, homed at {@code home}. */
+	public static void assign(CopperGolem golem, Library.Saved program, BlockPos home) {
+		if (program.isSort()) {
+			golem.removeAttached(PROGRAM);
+		} else {
+			golem.setAttached(PROGRAM, new Assignment(program, home));
+		}
 		FAILURES.remove(golem);
+		Rods.show(golem);
 	}
 
 	public static void clear(CopperGolem golem) {
-		golem.removeAttached(PROGRAM);
-		FAILURES.remove(golem);
+		assign(golem, Library.SORT, golem.blockPosition());
+	}
+
+	/** The id of the program the golem runs, Sort's for none. */
+	public static java.util.UUID idOf(CopperGolem golem) {
+		Assignment assignment = of(golem);
+		return assignment == null ? Library.SORT_ID : assignment.program().id();
+	}
+
+	/** Its owner saved {@code program}: every loaded golem of theirs running it takes the new text. */
+	static void saved(net.minecraft.server.level.ServerPlayer owner, Library.Saved program) {
+		for (CopperGolem golem : golemsOf(owner)) {
+			Assignment assignment = of(golem);
+			if (assignment != null && assignment.program().id().equals(program.id())) assign(golem, program, assignment.home());
+		}
+	}
+
+	/** Its owner deleted the program of {@code id}: every loaded golem of theirs running it sorts again. */
+	static void deleted(net.minecraft.server.level.ServerPlayer owner, java.util.UUID id) {
+		for (CopperGolem golem : golemsOf(owner)) {
+			if (idOf(golem).equals(id)) clear(golem);
+		}
+	}
+
+	/** Takes the owner's latest text of the program it runs, while the owner is online to ask. */
+	static void refresh(CopperGolem golem) {
+		Assignment assignment = of(golem);
+		java.util.UUID owner = Owners.of(golem);
+		if (assignment == null || owner == null) return;
+		net.minecraft.server.level.ServerPlayer player = golem.level().getServer().getPlayerList().getPlayer(owner);
+		if (player == null) return;
+		Library.Saved latest = Library.find(player, assignment.program().id());
+		if (latest != null && !latest.equals(assignment.program())) assign(golem, latest, assignment.home());
+	}
+
+	private static java.util.List<CopperGolem> golemsOf(net.minecraft.server.level.ServerPlayer owner) {
+		java.util.List<CopperGolem> golems = new java.util.ArrayList<>();
+		for (net.minecraft.server.level.ServerLevel level : owner.level().getServer().getAllLevels()) {
+			golems.addAll(level.getEntities(net.minecraft.world.entity.EntityTypes.COPPER_GOLEM,
+				golem -> owner.getUUID().equals(Owners.of(golem))));
+		}
+		return golems;
 	}
 
 	/** Why each golem's last run failed, while it is loaded: told to its owner, not saved. */

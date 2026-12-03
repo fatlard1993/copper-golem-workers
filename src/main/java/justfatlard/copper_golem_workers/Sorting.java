@@ -134,6 +134,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 			return;
 		}
 		// A golem with a program runs it, and sorts only when a step says to: then only what it holds.
+		if (golem.tickCount % 100 == 0) Programs.refresh(golem);
 		Program program = Programs.programOf(golem);
 		if (program != null) {
 			if (!this.runner.isSorting()) {

@@ -25,12 +25,14 @@ every stack and container its own limit, which is all stackz changes.
 | `Owners` | who a golem works for (saved), building and claiming |
 | `Access` | what a golem may open or break: vanilla's lock, then chest-utils, moredoor and Kragle, by its owner's id |
 | `program/` | programs as data, no Minecraft: steps, targets, the trigger, parsing and printing, and `Draft`, the lines both screen views edit |
-| `Programs` | the program a golem has (saved as its text) and why its last run failed |
+| `Library` | a player's programs (saved on the player), Sort built in, and the limit setting |
+| `Programs` | the program a golem runs (its own copy, by id, so it works while its owner is away), keeping it current, and why its last run failed |
+| `Rods` | the program's colour on the knob of the golem's rod, as a Pandorical overlay |
 | `Runner` | carries out a program's steps, waiting on its trigger |
 | `Hands`, `Tool` | what a golem's body can reach and see; breaking and placing as a copper pickaxe and a hand |
 | `Possession` | becoming the golem to record a program |
-| `ProgramScreen` | the Pandorical screen: blocks view and text view |
-| `GolemCommand` | `/golem program` |
+| `ProgramScreen` | the Pandorical screen: the library's chips, blocks view and text view |
+| `GolemCommand` | `/golem program` (show, set, edit, use, delete, clear) and `/golem programs` |
 
 `CopperGolemAiMixin` swaps the sorter in where the golem's brain is built,
 handing `Sorting` vanilla's animation callbacks unchanged. `Sorting` extends
@@ -43,6 +45,10 @@ its own placing, before anything else hears of the player.
 
 `DoorBlockMixin` runs at priority 900, ahead of moredoor's own `setOpen`
 injection, which swings a door for any mob.
+
+The rod textures in `assets/.../textures/entity/rod/` are the knob of the
+vanilla copper golem texture (the 4x4x4 box at texture offset 37, 0), its
+shading kept by brightness, in each dye's colour.
 
 ## Tests
 
@@ -60,6 +66,22 @@ xvfb-run -a -s "-screen 0 2048x1152x24" ./gradlew runClientGameTest -Ptest.level
 Without `-Ptest.level=full` only the smoke run happens, and every test still
 prints PASSED. Each body prints its own lines (how many ticks a delivery took),
 so a full run can be told from a smoke one.
+
+The client loads Pandorical from `../pandorical/build/libs`, which any other
+build that includes Pandorical rewrites. A run that crashes at load with
+`invalid LOC header` lost that race, not a test. To run undisturbed, copy the
+committed trees and the sibling jars somewhere private and run there:
+
+```
+I=/some/private/dir; mkdir -p $I
+git -C ../pandorical archive --prefix=pandorical/ HEAD | tar -x -C $I
+git archive --prefix=copper-golem-workers/ HEAD | tar -x -C $I
+for m in chest-utils moredoor kragle stackz; do
+  mkdir -p $I/$m/build/libs; cp ../$m/gradle.properties $I/$m/
+  cp ../$m/build/libs/$m-$(grep ^mod_version ../$m/gradle.properties | cut -d= -f2 | tr -d ' ').jar $I/$m/build/libs/
+done
+cd $I/copper-golem-workers && xvfb-run -a -s "-screen 0 2048x1152x24" ./gradlew runClientGameTest -Ptest.level=full
+```
 
 chest-utils, moredoor and stackz go on the tests' runtime from their built
 jars. With stackz there, the whole-stack test moves 200 at once.

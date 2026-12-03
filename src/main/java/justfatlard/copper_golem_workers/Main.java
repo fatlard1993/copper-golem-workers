@@ -31,7 +31,7 @@ public class Main implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		// What a golem keeps, registered before any world loads so saved golems read back.
-		List.of(Owners.OWNER, Ledger.LEDGER, Programs.PROGRAM, Possession.STASH);
+		List.of(Owners.OWNER, Ledger.LEDGER, Programs.PROGRAM, Possession.STASH, Library.LIBRARY);
 		Owners.register();
 		ServerLifecycleEvents.SERVER_STARTED.register(Likeness::rebuild);
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> Likeness.rebuild(server));
@@ -39,6 +39,8 @@ public class Main implements ModInitializer {
 		GolemCommand.register();
 		Possession.register();
 		ProgramScreen.register();
+		Library.register();
+		Rods.register();
 		LOGGER.info("[{}] Copper golems at work", MOD_ID);
 	}
 }

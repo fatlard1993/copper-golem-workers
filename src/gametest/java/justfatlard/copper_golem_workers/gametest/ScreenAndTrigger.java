@@ -2,9 +2,11 @@ package justfatlard.copper_golem_workers.gametest;
 
 import java.util.Map;
 
+import justfatlard.copper_golem_workers.Library;
 import justfatlard.copper_golem_workers.Owners;
 import justfatlard.copper_golem_workers.ProgramScreen;
 import justfatlard.copper_golem_workers.Programs;
+import justfatlard.copper_golem_workers.Rods;
 import justfatlard.pandorical.api.PandoricalApi;
 import justfatlard.pandorical.gametest.Smoke;
 import justfatlard.pandorical.protocol.ScreenActionC2S;
@@ -15,6 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -23,11 +26,13 @@ import net.minecraft.world.level.block.LeverBlock;
 import static justfatlard.copper_golem_workers.gametest.Kit.check;
 
 /**
- * Its owner writes a program on the screen, as the client's buttons and boxes would: a take and a put
- * from the blocks view's verbs, their places typed into fields, and a {@code when powered} line on a
- * lever, which goes first however late it was added. A line typed wrong cannot be saved. Saved, the
- * golem waits: nothing moves until the lever goes on, then one run moves one stack, and the second
- * stack stays put until the next pulse.
+ * Its owner works the program screen as the client's buttons and boxes would. Sort, chosen at first,
+ * cannot be changed or deleted. A new program gets a take and a put from the blocks view's verbs, their
+ * places typed into fields, and a {@code when powered} line on a lever, which goes first however late it
+ * was added; a line typed wrong cannot be saved or run. Named, coloured and run, it is kept in the
+ * player's library, the golem runs it and wears its colour, and saving it again reaches the golem. A
+ * copy of Sort is a sorter of the player's own. Then the golem waits: nothing moves until the lever
+ * goes on, then one run moves one stack, and the second stack stays put until the next pulse.
  */
 public final class ScreenAndTrigger implements FabricClientGameTest {
 
@@ -57,6 +62,14 @@ public final class ScreenAndTrigger implements FabricClientGameTest {
 			BlockPos into = (BlockPos) setup[2];
 			BlockPos lever = (BlockPos) setup[3];
 
+			// Sort is chosen, and cannot be changed, saved over or deleted.
+			press(session, "f:0:0", Map.of("text", "cobblestone"));
+			press(session, "save", Map.of());
+			press(session, "delete", Map.of());
+			press(session, "delete", Map.of());
+			check(Kit.ask(session, server -> Library.own(session.player()).isEmpty()), "Sort was saved as a program of the player's own");
+
+			press(session, "new", Map.of());
 			press(session, "add:take", Map.of());
 			press(session, "f:0:1", Map.of("text", where(from)));
 			press(session, "add:put", Map.of());
@@ -65,22 +78,49 @@ public final class ScreenAndTrigger implements FabricClientGameTest {
 			press(session, "f:0:0", Map.of("text", where(lever)));
 			press(session, "add:wait", Map.of());
 			press(session, "f:3:0", Map.of("text", "forever"));
-			press(session, "save", Map.of());
-			check(Kit.ask(session, server -> Programs.of(golem)) == null, "a program with a bad line was saved");
+			press(session, "run", Map.of());
+			check(Kit.ask(session, server -> Programs.of(golem)) == null, "a program with a bad line was run");
+			check(Kit.ask(session, server -> Library.own(session.player()).isEmpty()), "a program with a bad line was saved");
 			session.waitTicks(10);
 			shoot(context, "copper-golem-workers-program-blocks");
 
 			press(session, "view:text", Map.of());
 			press(session, "remove:3", Map.of());
+			press(session, "name", Map.of("text", "Cobble mover"));
+			press(session, "colour", Map.of());
 			session.waitTicks(10);
 			shoot(context, "copper-golem-workers-program-text");
-			press(session, "save", Map.of());
-			String saved = Kit.ask(session, server -> Programs.of(golem) == null ? "" : Programs.of(golem).text());
+			press(session, "run", Map.of());
 			String expected = "when powered " + where(lever) + "\n"
 				+ "take any from " + where(from) + "\n"
 				+ "put any into " + where(into) + "\n";
-			check(saved.equals(expected), "the screen saved\n" + saved + "not\n" + expected);
+			Library.Saved kept = Kit.ask(session, server -> Library.own(session.player()).isEmpty() ? null : Library.own(session.player()).getFirst());
+			check(kept != null && kept.name().equals("Cobble mover") && kept.text().equals(expected),
+				"the screen kept " + kept + ", not Cobble mover with\n" + expected);
+			check(Kit.ask(session, server -> Programs.idOf(golem)).equals(kept.id()), "Run did not give the golem the program");
+			DyeColor colour = Kit.ask(session, server -> Rods.colourOf(golem));
+			check(colour != null && colour == kept.colour(), "the golem's rod wears " + colour + ", not the program's " + kept.colour());
+
+			// Saved again, under a new name: the golem running it takes the change.
+			press(session, "name", Map.of("text", "Cobble hauler"));
+			press(session, "save", Map.of());
+			check(Kit.ask(session, server -> Programs.of(golem).program().name()).equals("Cobble hauler"), "saving did not reach the golem running it");
+			press(session, "colour", Map.of());
+			press(session, "save", Map.of());
+			DyeColor recoloured = Kit.ask(session, server -> Rods.colourOf(golem));
+			check(recoloured != null && recoloured != colour && recoloured == Kit.ask(session, server -> Library.own(session.player()).getFirst().colour()),
+				"recolouring the program left the golem's knob " + recoloured);
+
+			// A copy of Sort is a program of the player's own, with Sort's text.
+			press(session, "pick:" + Library.SORT_ID, Map.of());
+			press(session, "copy", Map.of());
+			press(session, "save", Map.of());
+			check(Kit.ask(session, server -> Library.own(session.player()).size() == 2
+				&& Library.own(session.player()).get(1).text().equals(Library.SORT.text())), "copying Sort did not keep a sorter of the player's own");
 			press(session, "close", Map.of());
+			Kit.command(session, "tp " + Kit.ask(session, server -> session.player().getName().getString()) + " " + (golem.getX() + 2.2) + " " + golem.getY() + " " + (golem.getZ() + 2.2) + " facing entity " + golem.getStringUUID() + " eyes");
+			session.waitTicks(20);
+			shoot(context, "copper-golem-workers-rod");
 
 			session.waitTicks(200);
 			check(Kit.ask(session, server -> Kit.count(Kit.containerAt(server.overworld(), into), Items.COBBLESTONE)) == 0,
@@ -96,6 +136,20 @@ public final class ScreenAndTrigger implements FabricClientGameTest {
 			session.waitTicks(300);
 			check(Kit.ask(session, server -> Kit.count(Kit.containerAt(server.overworld(), into), Items.COBBLESTONE)) == 64,
 				"one pulse ran the program more than once");
+
+			// Deleted, asked twice: the golem running it sorts again, and its knob is copper again.
+			Kit.ask(session, server -> {
+				ProgramScreen.open(session.player(), golem);
+				return null;
+			});
+			press(session, "pick:" + kept.id(), Map.of());
+			press(session, "delete", Map.of());
+			check(Kit.ask(session, server -> Programs.idOf(golem)).equals(kept.id()), "one press of Delete deleted it");
+			press(session, "delete", Map.of());
+			press(session, "close", Map.of());
+			check(Kit.ask(session, server -> Programs.idOf(golem)).equals(Library.SORT_ID), "deleting its program did not set the golem sorting");
+			check(Kit.ask(session, server -> Rods.colourOf(golem)) == null, "a sorting golem still wears its deleted program's colour");
+			check(Kit.ask(session, server -> Library.own(session.player()).size()) == 1, "deleting did not leave just the copy of Sort");
 			Kit.said("written on the screen; the lever set it off, once, " + ran + " ticks to the put");
 		});
 		Kit.passed("ScreenAndTrigger");

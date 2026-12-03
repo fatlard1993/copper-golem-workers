@@ -73,16 +73,22 @@ A step it cannot do stops the run: it puffs smoke, puts back whatever it was car
 
 **Sneak and right-click your own golem with an empty hand and you become it** for a minute: its size, its reach, holding only what it holds. Everything you do is written down as a step: open a container to take its first stack or put yours, place, break, press, flip, step on a pressure plate. Hold sneak to finish, and you are back where you stood with everything you had. Your things are kept safe meanwhile, even through a crash.
 
-### Editing It
+### Your Programs
 
-**Right-click your own golem with an empty hand** (while it holds nothing) to open its program, or look at it and use `/golem program edit`. The screen shows it two ways, and you can switch between them freely:
+Programs are yours, not the golem's: you keep up to 16 (a server setting), and give any of them to any golem you own. **Sort** comes first, built in. It is what a golem does until you give it something else, and you can read it and copy it but not change or delete it. Each program has a colour, which its golems wear on the knob of their rod, so you can tell at a glance who is doing what. A sorting golem's knob stays copper.
+
+Save a program and every golem of yours running it takes the change.
+
+### Editing Them
+
+**Right-click your own golem with an empty hand** (while it holds nothing) to open your programs, or look at it and use `/golem program edit`. A chip across the top for each program; the one the golem runs is green. The chosen one shows two ways, and you can switch between them freely:
 
 - **Blocks**: a row a step, with a box for each item and place. Add steps with the verb buttons, and move or remove them with the arrows and the cross.
 - **Text**: a line a step, as written above.
 
-A line that does not make sense is marked red, and the first problem is said underneath. Nothing reaches the golem until **Save**, which waits until every line is right. **Sort instead** forgets the program. The screen needs Pandorical on the player's side.
+A line that does not make sense is marked red, and the first problem is said underneath. **Save** keeps it once every line is right; **Run this** saves it if need be and gives it to the golem. **Copy**, **Delete** and the colour button do what they say. The screen needs Pandorical on the player's side.
 
-Without it, `/golem program set <steps>`, looking at your golem, with `;` between steps. `/golem program` shows it, and `/golem program clear` sets it sorting again.
+Without it, `/golem program set <steps>`, looking at your golem, with `;` between steps, keeps a new program and gives it to the golem. `/golem program` shows what it runs, and `/golem program clear` sets it sorting again. A recording is kept as a new program too. `/golem programs` lists yours, `/golem program use <name>` gives one (Sort included) to the golem you look at, and `/golem program delete <name>` deletes one.
 
 Steps are written down by exact position; change one to `nearest` to make it find its own.
 

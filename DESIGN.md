@@ -72,3 +72,16 @@ only unlocked and public things.
 - Typing redraws nothing but the red marks and the problem line, so the box
   being typed in keeps the keyboard. Save refuses a program that does not
   parse: a golem never runs half of what was being typed.
+- Programs belong to players, not golems: a library on the player, up to
+  16 of their own (a server setting, 1 to 32), any of them given to any
+  golem they own. Sort is built in and first: readable and copyable,
+  never changed or deleted, and what a golem runs until told otherwise.
+  It reads as the steps it amounts to (take from the nearest source, sort),
+  though a golem on Sort runs the full sorter; a copy runs the steps.
+- A golem keeps its own copy of its program, by id, so it works while its
+  owner is offline. Saving reaches loaded golems at once and others when
+  they next look while the owner is online. Deleting sets loaded golems
+  back to Sort; an unloaded one keeps the program rather than losing it
+  mid-job.
+- Each program has a colour, worn on the knob of its golems' rods (a
+  Pandorical overlay; vanilla clients see copper). Sort's is copper.

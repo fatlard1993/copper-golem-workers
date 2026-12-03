@@ -1,6 +1,7 @@
 package justfatlard.copper_golem_workers;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,16 +21,21 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
+import net.minecraft.world.item.DyeColor;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A golem's program on a screen, two ways: as blocks, a row a step with its verb and fields, and as
- * text, a line a step. Both edit one {@link Draft}, so a switch between them loses nothing, and the
- * text is what is saved.
+ * A player's programs on a screen, opened from one of their golems: a chip for each across the top,
+ * Sort first, and the chosen one below, two ways. As blocks, a row a step with its verb and fields;
+ * as text, a line a step. Both edit one {@link Draft}, so a switch between them loses nothing.
+ *
+ * <p>Save keeps the program in the player's library, and every golem of theirs running it takes the
+ * new text; Run gives it to the golem the screen was opened from. Sort can be read and copied, never
+ * changed. Edits to several programs are held until the screen closes, so moving between them loses
+ * nothing either.
  *
  * <p>Typing changes the draft without drawing the screen again, which would take the keyboard away
- * mid-word; only the marks on bad lines and the line of problems follow it. Adding, moving and
- * removing steps draw it again. Nothing reaches the golem until Save, and Save refuses a program
+ * mid-word; only the marks on bad lines and the line of problems follow it. Save refuses a program
  * that does not parse, so a golem never runs half of what was being typed.
  */
 public final class ProgramScreen {
@@ -40,16 +46,18 @@ public final class ProgramScreen {
 	private static final int WIDTH = 316;
 	private static final int PAD = 6;
 	private static final int ROW = 22;
-	private static final int ROWS = 5;
 	private static final int BUTTON = 18;
+	private static final int CHIP = 15;
 	private static final int INNER = WIDTH - 2 * PAD;
 	/** The width of a row inside the list, leaving room for its scrollbar. */
 	private static final int LINE = INNER - 8;
+	private static final int NAME_LENGTH = 24;
 
 	private static final String INK = "#FF404040";
 	private static final String FAINT = "#FF707070";
 	private static final String BAD = "#FFB02020";
 	private static final String GOOD = "#00000000";
+	private static final String COPPER = "#B4684D";
 
 	/** The colour down the edge of a step, by what kind of thing it does. */
 	private static final Map<String, String> ACCENT = Map.ofEntries(
@@ -59,21 +67,60 @@ public final class ProgramScreen {
 		Map.entry("walk", "#5AAA5A"), Map.entry("wait", "#8A8A8A"),
 		Map.entry("when", "#C8A020"), Map.entry("while", "#C8A020"));
 
+	/** A verb's own words, a darker shade of its accent: the accent itself is too light to read on the panel. */
+	private static final Map<String, String> INKS = Map.ofEntries(
+		Map.entry("take", "#FF2A5FA0"), Map.entry("put", "#FF2A5FA0"), Map.entry("sort", "#FF2A5FA0"),
+		Map.entry("press", "#FFA02828"), Map.entry("flip", "#FFA02828"),
+		Map.entry("break", "#FF7A5020"), Map.entry("place", "#FF7A5020"),
+		Map.entry("walk", "#FF2F7A2F"), Map.entry("wait", "#FF555555"),
+		Map.entry("when", "#FF8A6A00"), Map.entry("while", "#FF8A6A00"));
+
 	private enum View { BLOCKS, TEXT }
+
+	/** One program as it is being edited: what is saved of it, if anything yet, and the edits. */
+	private static final class Working {
+		final UUID id;
+		Library.@Nullable Saved saved;
+		Draft draft;
+		String name;
+		@Nullable DyeColor colour;
+
+		Working(UUID id, Library.@Nullable Saved saved, String name, @Nullable DyeColor colour, String text) {
+			this.id = id;
+			this.saved = saved;
+			this.name = name;
+			this.colour = colour;
+			this.draft = new Draft(text);
+		}
+
+		static Working of(Library.Saved saved) {
+			return new Working(saved.id(), saved, saved.name(), saved.colour(), saved.text());
+		}
+
+		boolean isSort() {
+			return Library.SORT_ID.equals(this.id);
+		}
+
+		boolean changed() {
+			return this.saved == null || !this.name.equals(this.saved.name()) || this.colour != this.saved.colour()
+				|| !this.draft.text().equals(new Draft(this.saved.text()).text());
+		}
+	}
 
 	private static final class Editing {
 		final UUID golem;
-		final Draft draft;
-		final String saved;
+		/** Every program touched since the screen opened, and new ones not yet saved, in order made. */
+		final Map<UUID, Working> working = new LinkedHashMap<>();
+		UUID selected;
 		View view = View.BLOCKS;
 		int scroll;
+		boolean confirmingDelete;
 		@Nullable String said;
 		@Nullable String screenId;
 
-		Editing(UUID golem, String saved) {
+		Editing(UUID golem, UUID selected) {
 			this.golem = golem;
-			this.saved = saved;
-			this.draft = new Draft(saved);
+			this.selected = selected;
 		}
 	}
 
@@ -90,120 +137,191 @@ public final class ProgramScreen {
 		return PandoricalApi.isAvailable(player);
 	}
 
-	/** Opens the program of {@code golem}, which {@code player} owns, for editing. */
+	/** Opens {@code player}'s programs from {@code golem}, theirs, with the one it runs chosen. */
 	public static void open(ServerPlayer player, CopperGolem golem) {
-		Programs.Assignment assignment = Programs.of(golem);
-		EDITING.put(player.getUUID(), new Editing(golem.getUUID(), assignment == null ? "" : assignment.text()));
+		EDITING.put(player.getUUID(), new Editing(golem.getUUID(), Programs.idOf(golem)));
 		show(player);
+	}
+
+	/** The programs shown as chips: Sort, the player's own, then new ones not yet saved. */
+	private static List<Working> chips(ServerPlayer player, Editing editing) {
+		List<Working> chips = new ArrayList<>();
+		for (Library.Saved saved : Library.all(player)) chips.add(working(player, editing, saved.id()));
+		for (Working working : editing.working.values()) {
+			if (working.saved == null || Library.find(player, working.id) == null) {
+				if (!chips.contains(working)) chips.add(working);
+			}
+		}
+		return chips;
+	}
+
+	/** The program of {@code id} as being edited, starting its edits from the saved one. */
+	private static @Nullable Working working(ServerPlayer player, Editing editing, UUID id) {
+		Working working = editing.working.get(id);
+		if (working != null) return working;
+		Library.Saved saved = Library.find(player, id);
+		if (saved == null) return null;
+		working = Working.of(saved);
+		editing.working.put(id, working);
+		return working;
+	}
+
+	private static Working selected(ServerPlayer player, Editing editing) {
+		Working working = working(player, editing, editing.selected);
+		if (working != null) return working;
+		editing.selected = Library.SORT_ID;
+		return working(player, editing, Library.SORT_ID);
 	}
 
 	private static void show(ServerPlayer player) {
 		Editing editing = EDITING.get(player.getUUID());
-		if (editing == null) return;
-		List<String> lines = editing.draft.lines();
-		Set<Integer> bad = editing.draft.badLines();
+		CopperGolem golem = editing == null ? null : golem(player, editing);
+		if (editing == null || golem == null) return;
+		Working current = selected(player, editing);
+		boolean readOnly = current.isSort();
+		List<String> lines = current.draft.lines();
+		Set<Integer> bad = current.draft.badLines();
 
-		ScreenBuilder screen = new ScreenBuilder(TYPE).title("Program").pauseGame(false);
 		List<ComponentBuilder> over = new ArrayList<>();
 		int y = PAD;
-		over.add(text("title", PAD, y + 5, "Program", INK));
-		over.add(tab("view:blocks", WIDTH - PAD - 104, y, "Blocks", editing.view == View.BLOCKS));
-		over.add(tab("view:text", WIDTH - PAD - 52, y, "Text", editing.view == View.TEXT));
+
+		// The chips: a program each, coloured, and a + for another while there is room.
+		List<Working> chips = chips(player, editing);
+		boolean room = ownCount(player, editing) < Library.most(player.level().getServer());
+		int perRow = INNER / (CHIP + 2);
+		int count = chips.size() + (room ? 1 : 0);
+		UUID running = Programs.idOf(golem);
+		for (int i = 0; i < count; i++) {
+			int x = PAD + (i % perRow) * (CHIP + 2);
+			int chipY = y + (i / perRow) * (CHIP + 3);
+			if (i == chips.size()) {
+				over.add(button("new", x, chipY, CHIP, CHIP, "+", "A new program"));
+				continue;
+			}
+			Working chip = chips.get(i);
+			String tip = chip.name + (chip.id.equals(running) ? " (this golem runs it)" : "") + (chip.changed() && !chip.isSort() ? " (not saved)" : "");
+			ComponentBuilder button = button("pick:" + chip.id, x, chipY, CHIP, CHIP, initial(chip.name), tip)
+				.prop(ComponentType.PROP_ACCENT, hex(chip.colour));
+			if (chip.id.equals(editing.selected)) button.prop(ComponentType.PROP_STYLE, "pressed");
+			else if (chip.id.equals(running)) button.prop(ComponentType.PROP_STYLE, "accepted");
+			over.add(button);
+		}
+		y += ((count + perRow - 1) / perRow) * (CHIP + 3) + 2;
+
+		// The chosen program's name, colour, and what can be done to it as a whole.
+		over.add(input("name", PAD, y + 1, 96, current.name, !readOnly).prop(ComponentType.PROP_MAX_LENGTH, String.valueOf(NAME_LENGTH)));
+		over.add(button("colour", PAD + 99, y, 18, BUTTON, "■", readOnly ? "Sort wears plain copper"
+				: "Its colour, on the knob of its golems' rods: " + (current.colour == null ? "copper" : current.colour.getSerializedName().replace('_', ' ')) + ". Click for the next")
+			.prop(ComponentType.PROP_ACCENT, hex(current.colour)).prop(ComponentType.PROP_ENABLED, String.valueOf(!readOnly)));
+		over.add(button("copy", PAD + 120, y, 34, BUTTON, "Copy", room ? "A new program, the same as this one" : "Your programs are full")
+			.prop(ComponentType.PROP_ENABLED, String.valueOf(room)));
+		over.add(button("delete", PAD + 157, y, 46, BUTTON, editing.confirmingDelete ? "Sure?" : "Delete",
+				readOnly ? "Sort is built in" : editing.confirmingDelete ? "Click again to delete it for good" : "Delete this program")
+			.prop(ComponentType.PROP_ENABLED, String.valueOf(!readOnly)));
+		over.add(tab("view:blocks", WIDTH - PAD - 92, y, 48, "Blocks", editing.view == View.BLOCKS));
+		over.add(tab("view:text", WIDTH - PAD - 42, y, 42, "Text", editing.view == View.TEXT));
 		y += BUTTON + 4;
 
-		List<ComponentDef> rows = new ArrayList<>();
+		int rows = Math.max(3, Math.min(8, (PandoricalApi.screens().viewport(player).height() - y - 90) / ROW));
+		List<ComponentDef> rowDefs = new ArrayList<>();
 		for (int i = 0; i < lines.size(); i++) {
-			for (ComponentBuilder part : editing.view == View.BLOCKS ? block(i, lines.get(i), bad.contains(i)) : textLine(i, lines.get(i), bad.contains(i))) {
-				rows.add(part.build());
-			}
+			List<ComponentBuilder> parts = editing.view == View.BLOCKS ? block(i, lines.get(i), bad.contains(i), readOnly) : textLine(i, lines.get(i), bad.contains(i), readOnly);
+			for (ComponentBuilder part : parts) rowDefs.add(part.build());
 		}
 		int listY = y;
-		y += ROWS * ROW + 4;
+		y += rows * ROW + 4;
 
-		if (editing.view == View.BLOCKS) {
+		if (readOnly) {
+			over.add(text("readonly", PAD, y + 4, "Built in: copy it to make one you can change.", FAINT));
+			y += BUTTON + 2;
+		} else if (editing.view == View.BLOCKS) {
 			// Two rows: eleven verbs in one would be too narrow for their names.
-			int perRow = (Draft.VERBS.size() + 1) / 2;
-			int w = (INNER - 2 * (perRow - 1)) / perRow;
+			int perVerbRow = (Draft.VERBS.size() + 1) / 2;
+			int w = (INNER - 2 * (perVerbRow - 1)) / perVerbRow;
 			for (int i = 0; i < Draft.VERBS.size(); i++) {
 				String verb = Draft.VERBS.get(i);
-				over.add(button("add:" + verb, PAD + (i % perRow) * (w + 2), y + (i / perRow) * (BUTTON + 2), w, BUTTON, verb,
+				over.add(button("add:" + verb, PAD + (i % perVerbRow) * (w + 2), y + (i / perVerbRow) * (BUTTON + 2), w, BUTTON, verb,
 					verb.equals("when") || verb.equals("while") ? "Say when it runs: " + verb + " a block is powered" : "Add a " + verb + " step at the end")
 					.prop(ComponentType.PROP_ACCENT, ACCENT.get(verb)));
 			}
-			y += BUTTON + 2;
+			y += 2 * (BUTTON + 2);
 		} else {
 			over.add(button("add:line", PAD, y, 60, BUTTON, "+ Line", "Add an empty line at the end"));
+			y += BUTTON + 2;
 		}
-		y += BUTTON + 4;
+		y += 2;
 
-		over.add(text("problems", PAD, y, problems(editing), BAD).prop(ComponentType.PROP_WRAP_WIDTH, String.valueOf(INNER)).prop(ComponentType.PROP_MAX_LINES, "1"));
+		over.add(text("problems", PAD, y, problems(current), BAD).prop(ComponentType.PROP_WRAP_WIDTH, String.valueOf(INNER)).prop(ComponentType.PROP_MAX_LINES, "1"));
 		y += 12;
 
-		over.add(button("save", PAD, y, 60, BUTTON, "Save", "Give the golem this program").prop(ComponentType.PROP_STYLE, "accepted"));
-		over.add(button("sort", PAD + 64, y, 80, BUTTON, "Sort instead", "Forget the program: the golem sorts again"));
-		over.add(button("close", WIDTH - PAD - 60, y, 60, BUTTON, "Close", "Close without saving"));
-		over.add(text("said", PAD + 150, y + 5, said(editing), FAINT));
+		boolean runs = current.id.equals(running) && !current.changed();
+		over.add(button("save", PAD, y, 50, BUTTON, "Save", readOnly ? "Sort is built in" : "Keep it, and update every golem of yours running it")
+			.prop(ComponentType.PROP_STYLE, "accepted").prop(ComponentType.PROP_ENABLED, String.valueOf(!readOnly)));
+		over.add(button("run", PAD + 54, y, 60, BUTTON, runs ? "Running" : "Run this", runs ? "This golem runs it" : "Save it if need be, and give it to this golem")
+			.prop(ComponentType.PROP_ENABLED, String.valueOf(!runs)).prop(ComponentType.PROP_ACCENT, hex(current.colour)));
+		over.add(text("said", PAD + 120, y + 5, said(editing, current), FAINT));
+		over.add(button("close", WIDTH - PAD - 50, y, 50, BUTTON, "Close", "Close; what is not saved is lost"));
 		y += BUTTON + PAD;
 
-		screen.size(WIDTH, y);
+		ScreenBuilder screen = new ScreenBuilder(TYPE).title("Programs").pauseGame(false).size(WIDTH, y);
 		screen.panel("dialog", 0, 0, WIDTH, y, Map.of(ComponentType.PROP_BORDER, "beveled"));
 		for (ComponentBuilder component : over) screen.component(component);
 		int total = Math.max(lines.size(), 1);
-		screen.scrollPanel("rows", PAD, listY, INNER, ROWS * ROW, Map.of(
+		screen.scrollPanel("rows", PAD, listY, INNER, rows * ROW, Map.of(
 			ComponentType.PROP_ITEM_HEIGHT, String.valueOf(ROW),
-			ComponentType.PROP_VISIBLE_ITEMS, String.valueOf(ROWS),
+			ComponentType.PROP_VISIBLE_ITEMS, String.valueOf(rows),
 			ComponentType.PROP_TOTAL_ITEMS, String.valueOf(total),
-			ComponentType.PROP_SHOW_SCROLLBAR, String.valueOf(total > ROWS),
-			ComponentType.PROP_SCROLL_OFFSET, String.valueOf(Math.max(0, Math.min(editing.scroll, total - ROWS))),
-			ComponentType.PROP_BACKGROUND, "#30000000"), rows);
+			ComponentType.PROP_SHOW_SCROLLBAR, String.valueOf(total > rows),
+			ComponentType.PROP_SCROLL_OFFSET, String.valueOf(Math.max(0, Math.min(editing.scroll, total - rows))),
+			ComponentType.PROP_BACKGROUND, "#30000000"), rowDefs);
 		editing.screenId = screen.screenId();
 		PandoricalApi.screens().open(player, screen.build());
 	}
 
 	/** A step as a block: its verb in its colour, a box per field, and the words between them. */
-	private static List<ComponentBuilder> block(int i, String line, boolean bad) {
+	private static List<ComponentBuilder> block(int i, String line, boolean bad, boolean readOnly) {
 		List<ComponentBuilder> parts = new ArrayList<>();
 		int y = i * ROW;
 		Draft.Shape shape = Draft.shape(line);
 		parts.add(mark(i, y, bad));
+		int end = readOnly ? LINE : LINE - 50;
 		if (shape == null) {
-			parts.add(input("line:" + i, 6, y + 2, LINE - 6 - 50, line));
+			parts.add(input("line:" + i, 6, y + 2, end - 6, line, !readOnly));
 		} else {
 			parts.add(new ComponentBuilder("verb:" + i, ComponentType.TEXT).bounds(6, y + 7, 34, 9)
-				.prop(ComponentType.PROP_TEXT, shape.verb()).prop(ComponentType.PROP_COLOR, "#FF" + ACCENT.get(shape.verb()).substring(1))
-				.prop(ComponentType.PROP_SHADOW, "true"));
+				.prop(ComponentType.PROP_TEXT, shape.verb()).prop(ComponentType.PROP_COLOR, INKS.get(shape.verb())));
 			int x = 42;
-			int room = LINE - 50 - x;
+			int room = end - x;
 			List<String> fields = shape.fields();
 			switch (shape.verb()) {
 				case "take", "put" -> {
-					parts.add(input("f:" + i + ":0", x, y + 2, 74, fields.get(0)));
+					parts.add(input("f:" + i + ":0", x, y + 2, 74, fields.get(0), !readOnly));
 					parts.add(text("join:" + i, x + 78, y + 7, shape.joins().get(0), INK));
-					parts.add(input("f:" + i + ":1", x + 104, y + 2, room - 104, fields.get(1)));
+					parts.add(input("f:" + i + ":1", x + 104, y + 2, room - 104, fields.get(1), !readOnly));
 				}
 				case "walk", "when", "while" -> {
 					parts.add(text("join:" + i, x, y + 7, shape.joins().get(0), INK));
 					int gap = shape.verb().equals("walk") ? 16 : 46;
-					parts.add(input("f:" + i + ":0", x + gap, y + 2, room - gap, fields.get(0)));
+					parts.add(input("f:" + i + ":0", x + gap, y + 2, room - gap, fields.get(0), !readOnly));
 				}
 				case "wait" -> {
-					parts.add(input("f:" + i + ":0", x, y + 2, 40, fields.get(0)));
+					parts.add(input("f:" + i + ":0", x, y + 2, 40, fields.get(0), !readOnly));
 					parts.add(text("join:" + i, x + 44, y + 7, "ticks", INK));
 				}
 				case "sort" -> parts.add(text("join:" + i, x, y + 7, "what it holds", FAINT));
-				default -> parts.add(input("f:" + i + ":0", x, y + 2, room, fields.get(0)));
+				default -> parts.add(input("f:" + i + ":0", x, y + 2, room, fields.get(0), !readOnly));
 			}
 		}
-		controls(parts, i, y);
+		if (!readOnly) controls(parts, i, y);
 		return parts;
 	}
 
-	private static List<ComponentBuilder> textLine(int i, String line, boolean bad) {
+	private static List<ComponentBuilder> textLine(int i, String line, boolean bad, boolean readOnly) {
 		List<ComponentBuilder> parts = new ArrayList<>();
 		int y = i * ROW;
 		parts.add(mark(i, y, bad));
-		parts.add(input("line:" + i, 6, y + 2, LINE - 6 - 50, line));
-		controls(parts, i, y);
+		parts.add(input("line:" + i, 6, y + 2, (readOnly ? LINE : LINE - 50) - 6, line, !readOnly));
+		if (!readOnly) controls(parts, i, y);
 		return parts;
 	}
 
@@ -220,15 +338,15 @@ public final class ProgramScreen {
 			.prop(ComponentType.PROP_BORDER_COLOR, bad ? BAD : GOOD);
 	}
 
-	private static String problems(Editing editing) {
-		List<Program.Problem> problems = editing.draft.parse().problems();
+	private static String problems(Working working) {
+		List<Program.Problem> problems = working.draft.parse().problems();
 		if (problems.isEmpty()) return "";
 		return problems.getFirst() + (problems.size() > 1 ? " (and " + (problems.size() - 1) + " more)" : "");
 	}
 
-	private static String said(Editing editing) {
+	private static String said(Editing editing, Working current) {
 		if (editing.said != null) return editing.said;
-		return editing.draft.text().equals(new Draft(editing.saved).text()) ? "" : "Not saved";
+		return current.changed() && !current.isSort() ? "Not saved" : "";
 	}
 
 	private static void pressed(ServerPlayer player, Map<String, String> data) {
@@ -241,45 +359,105 @@ public final class ProgramScreen {
 			EDITING.remove(player.getUUID());
 			return;
 		}
+		Working current = selected(player, editing);
 		String[] parts = id.split(":");
 		editing.said = null;
+		if (!parts[0].equals("delete")) editing.confirmingDelete = false;
+		boolean editable = !current.isSort();
 		switch (parts[0]) {
 			case "rows" -> editing.scroll = number(data.get(ComponentType.PROP_SCROLL_OFFSET), editing.scroll);
 			case "line" -> {
-				editing.draft.set(number(parts[1], -1), data.getOrDefault("text", ""));
-				typed(player, editing);
+				if (!editable) return;
+				current.draft.set(number(parts[1], -1), data.getOrDefault("text", ""));
+				typed(player, editing, current);
 			}
 			case "f" -> {
-				editing.draft.setField(number(parts[1], -1), number(parts[2], -1), data.getOrDefault("text", ""));
-				typed(player, editing);
+				if (!editable) return;
+				current.draft.setField(number(parts[1], -1), number(parts[2], -1), data.getOrDefault("text", ""));
+				typed(player, editing, current);
+			}
+			case "name" -> {
+				if (!editable) return;
+				String name = data.getOrDefault("text", "").strip();
+				current.name = name.length() > NAME_LENGTH ? name.substring(0, NAME_LENGTH) : name;
+				typed(player, editing, current);
+			}
+			case "pick" -> {
+				try {
+					if (working(player, editing, UUID.fromString(parts[1])) != null) editing.selected = UUID.fromString(parts[1]);
+				} catch (IllegalArgumentException ignored) {
+				}
+				editing.scroll = 0;
+				show(player);
+			}
+			case "new", "copy" -> {
+				if (ownCount(player, editing) >= Library.most(player.level().getServer())) {
+					editing.said = "Your programs are full";
+				} else {
+					String name = parts[0].equals("new") ? "Program" : current.name + " copy";
+					Working made = new Working(UUID.randomUUID(), null, freeName(player, editing, name),
+						Library.nextColour(player), parts[0].equals("new") ? "" : current.draft.text());
+					editing.working.put(made.id, made);
+					editing.selected = made.id;
+					editing.scroll = 0;
+				}
+				show(player);
+			}
+			case "colour" -> {
+				if (!editable) return;
+				DyeColor[] colours = DyeColor.values();
+				current.colour = current.colour == null ? colours[0] : colours[(current.colour.ordinal() + 1) % colours.length];
+				show(player);
+			}
+			case "delete" -> {
+				if (!editable) return;
+				if (!editing.confirmingDelete && current.saved != null) {
+					editing.confirmingDelete = true;
+				} else {
+					editing.confirmingDelete = false;
+					Library.delete(player, current.id);
+					Programs.deleted(player, current.id);
+					editing.working.remove(current.id);
+					editing.selected = Library.SORT_ID;
+					editing.said = "Deleted";
+				}
+				show(player);
 			}
 			case "view" -> {
 				editing.view = parts[1].equals("text") ? View.TEXT : View.BLOCKS;
 				show(player);
 			}
 			case "add" -> {
+				if (!editable) return;
 				String line = parts[1].equals("line") ? "" : Draft.fresh(parts[1], ahead(golem));
 				// A trigger reads first, as it prints first.
-				if (line.startsWith("when ") || line.startsWith("while ")) editing.draft.insert(0, line);
-				else editing.draft.add(line);
-				editing.scroll = Math.max(0, editing.draft.lines().size() - ROWS);
+				if (line.startsWith("when ") || line.startsWith("while ")) current.draft.insert(0, line);
+				else current.draft.add(line);
+				editing.scroll = Math.max(0, current.draft.lines().size() - 3);
 				show(player);
 			}
 			case "up", "down" -> {
-				editing.draft.move(number(parts[1], -1), parts[0].equals("up") ? -1 : 1);
+				if (!editable) return;
+				current.draft.move(number(parts[1], -1), parts[0].equals("up") ? -1 : 1);
 				show(player);
 			}
 			case "remove" -> {
-				editing.draft.remove(number(parts[1], -1));
+				if (!editable) return;
+				current.draft.remove(number(parts[1], -1));
 				show(player);
 			}
-			case "save" -> save(player, editing, golem);
-			case "sort" -> {
-				Programs.clear(golem);
-				PandoricalApi.screens().close(player, editing.screenId);
-				EDITING.remove(player.getUUID());
-				player.sendOverlayMessage(net.minecraft.network.chat.Component.translatableWithFallback(
-					"message.copper-golem-workers-justfatlard.sorting", "It sorts again"));
+			case "save" -> {
+				if (editable) save(player, editing, current);
+				show(player);
+			}
+			case "run" -> {
+				if (current.isSort() || !current.changed() || save(player, editing, current)) {
+					Library.Saved program = current.isSort() ? Library.SORT : current.saved;
+					Programs.Assignment before = Programs.of(golem);
+					Programs.assign(golem, program, before == null ? golem.blockPosition() : before.home());
+					editing.said = "It runs " + program.name();
+				}
+				show(player);
 			}
 			case "close" -> {
 				PandoricalApi.screens().close(player, editing.screenId);
@@ -289,43 +467,65 @@ public final class ProgramScreen {
 		}
 	}
 
-	private static void save(ServerPlayer player, Editing editing, CopperGolem golem) {
-		Program.Parsed parsed = editing.draft.parse();
+	/** Keeps the program in the library and updates the golems running it; false, with why said, if it cannot. */
+	private static boolean save(ServerPlayer player, Editing editing, Working current) {
+		Program.Parsed parsed = current.draft.parse();
 		if (!parsed.ok()) {
-			editing.said = "Fix the red lines first";
-			show(player);
-			return;
+			editing.said = "Fix red lines";
+			return false;
 		}
 		if (parsed.program().steps().isEmpty()) {
-			editing.said = "It needs a step";
-			show(player);
-			return;
+			editing.said = "Needs a step";
+			return false;
 		}
-		Programs.Assignment before = Programs.of(golem);
-		Programs.assign(golem, parsed.program(), before == null ? golem.blockPosition() : before.home());
-		EDITING.put(player.getUUID(), new Editing(golem.getUUID(), Programs.of(golem).text()));
-		Editing after = EDITING.get(player.getUUID());
-		after.view = editing.view;
-		after.scroll = editing.scroll;
-		after.said = "Saved";
-		show(player);
+		String name = current.name.isBlank() ? freeName(player, editing, "Program") : current.name;
+		Library.Saved saved = new Library.Saved(current.id, name, current.colour, parsed.program().print());
+		if (!Library.put(player, saved)) {
+			editing.said = "Your programs are full";
+			return false;
+		}
+		Programs.saved(player, saved);
+		current.saved = saved;
+		current.name = name;
+		current.draft = new Draft(saved.text());
+		editing.said = "Saved";
+		return true;
 	}
 
 	/** After a keystroke: only what follows from the text changes, so the box being typed in keeps the keyboard. */
-	private static void typed(ServerPlayer player, Editing editing) {
+	private static void typed(ServerPlayer player, Editing editing, Working current) {
 		if (editing.screenId == null) return;
-		Set<Integer> bad = editing.draft.badLines();
+		Set<Integer> bad = current.draft.badLines();
 		List<ComponentUpdate> updates = new ArrayList<>();
-		for (int i = 0; i < editing.draft.lines().size(); i++) {
+		for (int i = 0; i < current.draft.lines().size(); i++) {
 			String colour = bad.contains(i) ? BAD : GOOD;
 			updates.add(new ComponentUpdate("mark:" + i, Map.of(ComponentType.PROP_BACKGROUND, colour, ComponentType.PROP_BORDER_COLOR, colour)));
 		}
-		updates.add(new ComponentUpdate("problems", Map.of(ComponentType.PROP_TEXT, problems(editing))));
-		updates.add(new ComponentUpdate("said", Map.of(ComponentType.PROP_TEXT, said(editing))));
+		updates.add(new ComponentUpdate("problems", Map.of(ComponentType.PROP_TEXT, problems(current))));
+		updates.add(new ComponentUpdate("said", Map.of(ComponentType.PROP_TEXT, said(editing, current))));
 		PandoricalApi.screens().update(player, editing.screenId, updates);
 	}
 
-	/** The golem being edited, while it is still there, still the player's, and near enough to talk to. */
+	/** The player's own programs, saved or new, as the limit counts them. */
+	private static int ownCount(ServerPlayer player, Editing editing) {
+		int count = Library.own(player).size();
+		for (Working working : editing.working.values()) {
+			if (working.saved == null) count++;
+		}
+		return count;
+	}
+
+	/** A name no saved program and no new one on the screen has. */
+	private static String freeName(ServerPlayer player, Editing editing, String name) {
+		List<String> used = new ArrayList<>(Library.all(player).stream().map(Library.Saved::name).toList());
+		for (Working working : editing.working.values()) used.add(working.name);
+		if (!used.contains(name)) return name;
+		for (int n = 2; ; n++) {
+			if (!used.contains(name + " " + n)) return name + " " + n;
+		}
+	}
+
+	/** The golem the screen was opened from, while it is still there, still the player's, and near enough to talk to. */
 	private static @Nullable CopperGolem golem(ServerPlayer player, Editing editing) {
 		if (!(((ServerLevel) player.level()).getEntity(editing.golem) instanceof CopperGolem golem)) return null;
 		if (!player.getUUID().equals(Owners.of(golem)) || golem.distanceTo(player) > 16) return null;
@@ -336,6 +536,15 @@ public final class ProgramScreen {
 	private static String ahead(CopperGolem golem) {
 		BlockPos pos = golem.blockPosition().relative(golem.getDirection());
 		return pos.getX() + " " + pos.getY() + " " + pos.getZ();
+	}
+
+	private static String initial(String name) {
+		return name.isBlank() ? "?" : name.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+	}
+
+	/** A colour as an accent: a dye's own, or copper for none. */
+	private static String hex(@Nullable DyeColor colour) {
+		return colour == null ? COPPER : String.format("#%06X", colour.getTextureDiffuseColor() & 0xFFFFFF);
 	}
 
 	private static int number(@Nullable String word, int otherwise) {
@@ -350,9 +559,10 @@ public final class ProgramScreen {
 		return new ComponentBuilder(id, ComponentType.TEXT).pos(x, y).prop(ComponentType.PROP_TEXT, words).prop(ComponentType.PROP_COLOR, colour);
 	}
 
-	private static ComponentBuilder input(String id, int x, int y, int w, String value) {
+	private static ComponentBuilder input(String id, int x, int y, int w, String value, boolean editable) {
 		return new ComponentBuilder(id, ComponentType.TEXT_INPUT).bounds(x, y, w, BUTTON - 2)
-			.prop(ComponentType.PROP_VALUE, value).prop(ComponentType.PROP_MAX_LENGTH, "128");
+			.prop(ComponentType.PROP_VALUE, value).prop(ComponentType.PROP_MAX_LENGTH, "128")
+			.prop(ComponentType.PROP_EDITABLE, String.valueOf(editable));
 	}
 
 	private static ComponentBuilder button(String id, int x, int y, int w, int h, String label, String tooltip) {
@@ -360,8 +570,8 @@ public final class ProgramScreen {
 			.prop(ComponentType.PROP_LABEL, label).prop(ComponentType.PROP_TOOLTIP, tooltip);
 	}
 
-	private static ComponentBuilder tab(String id, int x, int y, String label, boolean chosen) {
-		ComponentBuilder tab = new ComponentBuilder(id, ComponentType.BUTTON).bounds(x, y, 50, BUTTON).prop(ComponentType.PROP_LABEL, label);
+	private static ComponentBuilder tab(String id, int x, int y, int w, String label, boolean chosen) {
+		ComponentBuilder tab = new ComponentBuilder(id, ComponentType.BUTTON).bounds(x, y, w, BUTTON).prop(ComponentType.PROP_LABEL, label);
 		return chosen ? tab.prop(ComponentType.PROP_STYLE, "pressed") : tab;
 	}
 }

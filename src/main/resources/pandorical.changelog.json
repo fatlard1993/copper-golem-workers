@@ -12,7 +12,10 @@
 			"Where it takes from and puts into are block tags a datapack can add to.",
 			"Programs: a golem can take, put, press buttons, flip levers, break blocks as a copper pickaxe does, place blocks, walk, wait and sort, step by step, at exact positions or the nearest block of a kind.",
 			"Sneak-use your own golem to become it for a minute: what you do is recorded as its program. Or type one with /golem program set.",
-			"A program screen: right-click your own golem with an empty hand to edit its program as blocks or as text.",
+			"Programs are yours: keep up to 16 (a server setting) and give any to any golem you own. Sort is built in, readable and copyable, and what a golem does until told otherwise.",
+			"Without the screen: /golem programs lists yours, /golem program use <name> gives one to the golem you look at, /golem program delete <name> deletes one.",
+			"A program screen: right-click your own golem with an empty hand to edit your programs as blocks or as text.",
+			"Each program has a colour, worn on the knob of its golems' rods.",
 			"Redstone sets programs off: a 'when powered' line runs it once a pulse, a 'while powered' line keeps it running while the block is powered.",
 			"A step it cannot do stops the run: it puts back what it carried, goes home and starts over, and /golem program says why."
 		]

@@ -394,9 +394,14 @@ public final class Possession {
 
 			if (keep && !live.steps.isEmpty()) {
 				Program program = new Program(live.steps);
-				Programs.assign(golem, program, live.home);
-				player.sendSystemMessage(Component.translatableWithFallback(
-					"message.copper-golem-workers-justfatlard.recorded", "Its program:\n%s", program.print().strip()));
+				boolean[] kept = new boolean[1];
+				Library.Saved saved = Library.keep(player, "Recorded", program.print(), kept);
+				Programs.assign(golem, saved, live.home);
+				player.sendSystemMessage(kept[0]
+					? Component.translatableWithFallback("message.copper-golem-workers-justfatlard.recorded",
+						"Its program, kept as %s:\n%s", saved.name(), program.print().strip())
+					: Component.translatableWithFallback("message.copper-golem-workers-justfatlard.recorded_full",
+						"Its program, which the golem keeps; your programs are full, so it is not among them (delete one to make room):\n%s", program.print().strip()));
 			} else {
 				player.sendOverlayMessage(Component.translatableWithFallback(
 					"message.copper-golem-workers-justfatlard.nothing", "Nothing recorded: it goes on as before"));
