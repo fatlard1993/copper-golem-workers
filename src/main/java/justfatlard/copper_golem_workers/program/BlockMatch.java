@@ -1,8 +1,8 @@
 package justfatlard.copper_golem_workers.program;
 
 /**
- * Which blocks a step means: one block by id, or every block in a tag. Written {@code minecraft:stone}
- * or {@code #minecraft:logs}; a bare name is {@code minecraft}'s. Kept as text here so a program reads
+ * Which blocks a step means: one block by id, or every block in a tag. Written {@code stone}, {@code #logs}
+ * or {@code some_mod:crate}; a bare name is {@code minecraft}'s. Kept as text here so a program reads
  * and writes without a world: whether the id or tag exists is the world's question, asked as it runs.
  */
 public record BlockMatch(String id, boolean tag) {
@@ -15,6 +15,6 @@ public record BlockMatch(String id, boolean tag) {
 
 	@Override
 	public String toString() {
-		return (this.tag ? "#" : "") + this.id;
+		return (this.tag ? "#" : "") + Words.shown(this.id);
 	}
 }

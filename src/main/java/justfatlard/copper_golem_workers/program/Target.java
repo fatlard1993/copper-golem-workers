@@ -2,7 +2,7 @@ package justfatlard.copper_golem_workers.program;
 
 /**
  * Where a step acts: one exact block, written {@code 12 64 -3}, or the nearest block matching an id or
- * tag, written {@code nearest #minecraft:buttons}, found as the step starts.
+ * tag, written {@code nearest #buttons}, found as the step starts.
  */
 public sealed interface Target {
 

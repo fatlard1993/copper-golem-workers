@@ -82,8 +82,8 @@ public final class PossessionRecords implements FabricClientGameTest {
 					"the player's own things did not come back");
 				check(player.getAttributeValue(Attributes.SCALE) > 0.99, "the player is still small");
 				String text = Programs.of(golem) == null ? "" : Programs.of(golem).text();
-				String expected = "take minecraft:brick from " + from.getX() + " " + from.getY() + " " + from.getZ() + "\n"
-					+ "put minecraft:brick into " + into.getX() + " " + into.getY() + " " + into.getZ() + "\n";
+				String expected = "take brick from " + from.getX() + " " + from.getY() + " " + from.getZ() + "\n"
+					+ "put brick into " + into.getX() + " " + into.getY() + " " + into.getZ() + "\n";
 				check(text.equals(expected), "the recorded program is\n" + text + "not\n" + expected);
 				Kit.containerAt(server.overworld(), from).setItem(0, new ItemStack(Items.BRICK, 7));
 				return null;

@@ -7,16 +7,17 @@ import java.util.List;
  * What a golem does, as steps in order. The text form is what is saved and what a player edits: one
  * step a line, or several on a line split by {@code ;}, with {@code //} starting a comment. Printing a
  * parsed program gives the same steps back in one canonical spelling, so the blocks view and the text
- * view of one program never disagree.
+ * view of one program never disagree. Minecraft's own ids print bare, as they are read: the text is
+ * read in boxes a few words wide, and {@code minecraft:} before every name pushes the name out of them.
  *
  * <p>One line may say when it runs ({@link Trigger}); without one it runs over and over.
  *
  * <pre>
  * when powered 10 65 -3
- * take #minecraft:logs from nearest minecraft:chest
+ * take #logs from nearest chest
  * walk to 10 64 -3
- * put any into nearest minecraft:barrel
- * press nearest #minecraft:buttons
+ * put any into nearest barrel
+ * press nearest #buttons
  * </pre>
  */
 public record Program(Trigger trigger, List<Step> steps) {

@@ -13,13 +13,13 @@ class ProgramTest {
 	@Test
 	void everyStepReadsAndPrintsBackTheSame() {
 		String text = """
-			take #minecraft:logs from nearest minecraft:chest
+			take #logs from nearest chest
 			put any into 10 64 -3
-			press nearest #minecraft:buttons
+			press nearest #buttons
 			flip 1 2 3
-			break nearest minecraft:stone
+			break nearest stone
 			place -4 70 12
-			walk to nearest minecraft:lodestone
+			walk to nearest lodestone
 			wait 40
 			sort
 			""";
@@ -32,8 +32,10 @@ class ProgramTest {
 
 	@Test
 	void bareNamesAreMinecraftsAndCaseDoesNotMatter() {
-		Program program = Program.parse("Take Cobblestone from NEAREST chest").program();
-		assertEquals("take minecraft:cobblestone from nearest minecraft:chest\n", program.print());
+		Program program = Program.parse("Take Cobblestone from NEAREST minecraft:chest").program();
+		assertEquals("take cobblestone from nearest chest\n", program.print());
+		assertEquals(Program.parse("take minecraft:cobblestone from nearest chest").program(), program);
+		assertEquals("put #c:ingots into nearest some_mod:crate\n", Program.parse("put #c:ingots into nearest some_mod:crate").program().print());
 	}
 
 	@Test
@@ -59,7 +61,7 @@ class ProgramTest {
 	void aTriggerLinePrintsFirstWhereverItWasWritten() {
 		Program program = Program.parse("take any from 1 2 3\nWhen Powered nearest #buttons").program();
 		assertEquals(new Trigger.WhenPowered(new Target.Nearest(new BlockMatch("minecraft:buttons", true))), program.trigger());
-		assertEquals("when powered nearest #minecraft:buttons\ntake any from 1 2 3\n", program.print());
+		assertEquals("when powered nearest #buttons\ntake any from 1 2 3\n", program.print());
 		assertEquals(new Trigger.WhilePowered(new Target.At(4, 5, 6)), Program.parse("while powered 4 5 6; sort").program().trigger());
 		assertEquals(new Trigger.Always(), Program.parse("sort").program().trigger());
 	}

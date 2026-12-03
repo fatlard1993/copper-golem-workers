@@ -4,7 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Which items a step means: any at all, one item by id, or every item in a tag. Written {@code any},
- * {@code minecraft:cobblestone} or {@code #minecraft:logs}.
+ * {@code cobblestone} or {@code #logs}; a bare name is {@code minecraft}'s.
  */
 public record ItemMatch(@Nullable String id, boolean tag) {
 
@@ -22,6 +22,6 @@ public record ItemMatch(@Nullable String id, boolean tag) {
 
 	@Override
 	public String toString() {
-		return this.id == null ? "any" : (this.tag ? "#" : "") + this.id;
+		return this.id == null ? "any" : (this.tag ? "#" : "") + Words.shown(this.id);
 	}
 }

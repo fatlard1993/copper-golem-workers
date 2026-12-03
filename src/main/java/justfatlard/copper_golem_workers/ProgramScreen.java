@@ -43,7 +43,8 @@ public final class ProgramScreen {
 
 	static final String TYPE = Main.MOD_ID + ":program";
 
-	private static final int WIDTH = 316;
+	/** Wide enough for "nearest copper_chest" whole in a step's place box, and narrow enough for an 854 by 480 window at GUI scale 2. */
+	private static final int WIDTH = 356;
 	private static final int PAD = 6;
 	private static final int ROW = 22;
 	private static final int BUTTON = 18;
