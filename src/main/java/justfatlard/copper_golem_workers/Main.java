@@ -38,6 +38,7 @@ public class Main implements ModInitializer {
 		Access.register();
 		GolemCommand.register();
 		Possession.register();
+		ProgramScreen.register();
 		LOGGER.info("[{}] Copper golems at work", MOD_ID);
 	}
 }

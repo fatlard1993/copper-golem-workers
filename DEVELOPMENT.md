@@ -23,7 +23,14 @@ every stack and container its own limit, which is all stackz changes.
 | `Likeness` | how alike two items are: family by narrow tag or name stem, category by creative-menu order |
 | `Containers` | taking a whole stack and putting one in, by the container's own limits |
 | `Owners` | who a golem works for (saved), building and claiming |
-| `Access` | what a golem may open: vanilla's lock, then chest-utils and moredoor, by its owner's id |
+| `Access` | what a golem may open or break: vanilla's lock, then chest-utils, moredoor and Kragle, by its owner's id |
+| `program/` | programs as data, no Minecraft: steps, targets, the trigger, parsing and printing, and `Draft`, the lines both screen views edit |
+| `Programs` | the program a golem has (saved as its text) and why its last run failed |
+| `Runner` | carries out a program's steps, waiting on its trigger |
+| `Hands`, `Tool` | what a golem's body can reach and see; breaking and placing as a copper pickaxe and a hand |
+| `Possession` | becoming the golem to record a program |
+| `ProgramScreen` | the Pandorical screen: blocks view and text view |
+| `GolemCommand` | `/golem program` |
 
 `CopperGolemAiMixin` swaps the sorter in where the golem's brain is built,
 handing `Sorting` vanilla's animation callbacks unchanged. `Sorting` extends
@@ -38,6 +45,13 @@ its own placing, before anything else hears of the player.
 injection, which swings a door for any mob.
 
 ## Tests
+
+```
+./gradlew test
+```
+
+runs the program model's unit tests: parsing, printing, triggers, and the
+draft both screen views edit.
 
 ```
 xvfb-run -a -s "-screen 0 2048x1152x24" ./gradlew runClientGameTest -Ptest.level=full

@@ -1,0 +1,145 @@
+package justfatlard.copper_golem_workers.program;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * A program being edited: its lines of text, which both views of the screen edit. The blocks view
+ * shows a line as its verb and fields and writes it back from them; the text view edits the line
+ * itself. Neither holds anything the other cannot see, so switching views loses nothing, and a half
+ * typed line stays exactly as typed until it parses.
+ */
+public final class Draft {
+
+	/** A line taken apart for the blocks view: its verb, the fixed words between fields, and the fields. */
+	public record Shape(String verb, List<String> joins, List<String> fields) {}
+
+	/** Every verb, in the order the blocks view offers them. */
+	public static final List<String> VERBS = List.of("take", "put", "press", "flip", "break", "place", "walk", "wait", "sort", "when", "while");
+
+	private final List<String> lines;
+
+	public Draft(String text) {
+		this.lines = new ArrayList<>();
+		for (String line : text.split("\\R")) {
+			if (!line.isBlank()) this.lines.add(line.strip());
+		}
+	}
+
+	public List<String> lines() {
+		return List.copyOf(this.lines);
+	}
+
+	public String text() {
+		StringBuilder out = new StringBuilder();
+		for (String line : this.lines) {
+			if (!line.isBlank()) out.append(line.strip()).append('\n');
+		}
+		return out.toString();
+	}
+
+	public Program.Parsed parse() {
+		return Program.parse(String.join("\n", this.lines));
+	}
+
+	/** The lines (counted from 0) that do not parse. */
+	public Set<Integer> badLines() {
+		Set<Integer> bad = new TreeSet<>();
+		for (Program.Problem problem : this.parse().problems()) bad.add(problem.line() - 1);
+		return bad;
+	}
+
+	public void set(int line, String text) {
+		if (line >= 0 && line < this.lines.size()) this.lines.set(line, text);
+	}
+
+	public void add(String text) {
+		if (this.lines.size() < Program.MOST_STEPS + 1) this.lines.add(text);
+	}
+
+	public void insert(int at, String text) {
+		if (this.lines.size() < Program.MOST_STEPS + 1) this.lines.add(Math.max(0, Math.min(at, this.lines.size())), text);
+	}
+
+	public void remove(int line) {
+		if (line >= 0 && line < this.lines.size()) this.lines.remove(line);
+	}
+
+	/** Moves a line one place up ({@code by} -1) or down (+1). */
+	public void move(int line, int by) {
+		int to = line + by;
+		if (line < 0 || line >= this.lines.size() || to < 0 || to >= this.lines.size()) return;
+		this.lines.add(to, this.lines.remove(line));
+	}
+
+	/** Sets one field of a line, by its shape, leaving the rest of the line as it was. */
+	public void setField(int line, int field, String value) {
+		if (line < 0 || line >= this.lines.size()) return;
+		Shape shape = shape(this.lines.get(line));
+		if (shape == null || field < 0 || field >= shape.fields().size()) return;
+		List<String> fields = new ArrayList<>(shape.fields());
+		fields.set(field, value.strip());
+		this.lines.set(line, compose(shape.verb(), shape.joins(), fields));
+	}
+
+	/**
+	 * A line as a verb and its fields, or null when it starts with no verb. Lenient: a field missing
+	 * or wrong is an empty or wrong field, not a failure, so a line being typed still shows as blocks.
+	 */
+	public static Shape shape(String line) {
+		String[] w = line.strip().split("\\s+");
+		String verb = w[0].toLowerCase(Locale.ROOT);
+		List<String> rest = Arrays.asList(w).subList(1, w.length);
+		return switch (verb) {
+			case "take" -> split(verb, "from", rest);
+			case "put" -> split(verb, "into", rest);
+			case "press", "flip", "break", "place", "wait" -> new Shape(verb, List.of(), List.of(String.join(" ", rest)));
+			case "walk" -> new Shape(verb, List.of("to"), List.of(after("to", rest)));
+			case "when", "while" -> new Shape(verb, List.of("powered"), List.of(after("powered", rest)));
+			case "sort" -> new Shape(verb, List.of(), List.of());
+			default -> null;
+		};
+	}
+
+	/** A new line of this verb, with fields to start from. */
+	public static String fresh(String verb, String here) {
+		return switch (verb) {
+			case "take" -> "take any from nearest chest";
+			case "put" -> "put any into nearest chest";
+			case "press" -> "press nearest #buttons";
+			case "flip" -> "flip nearest lever";
+			case "walk" -> "walk to " + here;
+			case "wait" -> "wait 20";
+			case "sort" -> "sort";
+			case "when", "while" -> verb + " powered " + here;
+			default -> verb + " " + here;
+		};
+	}
+
+	private static Shape split(String verb, String join, List<String> rest) {
+		int at = rest.indexOf(join);
+		String item = at < 0 ? String.join(" ", rest) : String.join(" ", rest.subList(0, at));
+		String where = at < 0 ? "" : String.join(" ", rest.subList(at + 1, rest.size()));
+		return new Shape(verb, List.of(join), List.of(item, where));
+	}
+
+	private static String after(String word, List<String> rest) {
+		List<String> tail = !rest.isEmpty() && rest.get(0).equalsIgnoreCase(word) ? rest.subList(1, rest.size()) : rest;
+		return String.join(" ", tail);
+	}
+
+	private static String compose(String verb, List<String> joins, List<String> fields) {
+		StringBuilder out = new StringBuilder(verb);
+		if (verb.equals("take") || verb.equals("put")) {
+			out.append(' ').append(fields.get(0)).append(' ').append(joins.get(0)).append(' ').append(fields.get(1));
+		} else {
+			for (String join : joins) out.append(' ').append(join);
+			for (String field : fields) out.append(' ').append(field);
+		}
+		return out.toString().replaceAll("\\s+", " ").strip();
+	}
+}

@@ -73,11 +73,18 @@ A step it cannot do stops the run: it puffs smoke, puts back whatever it was car
 
 **Sneak and right-click your own golem with an empty hand and you become it** for a minute: its size, its reach, holding only what it holds. Everything you do is written down as a step: open a container to take its first stack or put yours, place, break, press, flip, step on a pressure plate. Hold sneak to finish, and you are back where you stood with everything you had. Your things are kept safe meanwhile, even through a crash.
 
-### Typing It
+### Editing It
 
-`/golem program set <steps>`, looking at your golem, with `;` between steps. `/golem program` shows it, and `/golem program clear` sets it sorting again.
+**Right-click your own golem with an empty hand** (while it holds nothing) to open its program, or look at it and use `/golem program edit`. The screen shows it two ways, and you can switch between them freely:
 
-Steps are written down by exact position; change one to `nearest` to make it find its own. A program screen and redstone to set programs off are next: see [DESIGN.md](DESIGN.md).
+- **Blocks**: a row a step, with a box for each item and place. Add steps with the verb buttons, and move or remove them with the arrows and the cross.
+- **Text**: a line a step, as written above.
+
+A line that does not make sense is marked red, and the first problem is said underneath. Nothing reaches the golem until **Save**, which waits until every line is right. **Sort instead** forgets the program. The screen needs Pandorical on the player's side.
+
+Without it, `/golem program set <steps>`, looking at your golem, with `;` between steps. `/golem program` shows it, and `/golem program clear` sets it sorting again.
+
+Steps are written down by exact position; change one to `nearest` to make it find its own.
 
 ## Installing
 

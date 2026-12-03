@@ -13,7 +13,8 @@
 			"justfatlard.copper_golem_workers.gametest.HomelessItems",
 			"justfatlard.copper_golem_workers.gametest.OwnersLocks",
 			"justfatlard.copper_golem_workers.gametest.ProgramsRun",
-			"justfatlard.copper_golem_workers.gametest.PossessionRecords"
+			"justfatlard.copper_golem_workers.gametest.PossessionRecords",
+			"justfatlard.copper_golem_workers.gametest.ScreenAndTrigger"
 		]
 	},
 	"depends": {

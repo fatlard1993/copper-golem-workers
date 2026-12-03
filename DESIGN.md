@@ -69,3 +69,6 @@ only unlocked and public things.
   program, `when powered <where>` (a run a pulse) or `while powered <where>`
   (runs while powered), so it is written, read and edited like a step, and
   can watch any block, including the nearest of a kind. No line: it loops.
+- Typing redraws nothing but the red marks and the problem line, so the box
+  being typed in keeps the keyboard. Save refuses a program that does not
+  parse: a golem never runs half of what was being typed.

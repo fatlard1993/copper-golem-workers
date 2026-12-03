@@ -31,6 +31,7 @@ final class GolemCommand {
 				.executes(GolemCommand::show)
 				.then(net.minecraft.commands.Commands.literal("set")
 					.then(net.minecraft.commands.Commands.argument("steps", StringArgumentType.greedyString()).executes(GolemCommand::set)))
+				.then(net.minecraft.commands.Commands.literal("edit").executes(GolemCommand::edit))
 				.then(net.minecraft.commands.Commands.literal("clear").executes(GolemCommand::clear)))));
 	}
 
@@ -63,6 +64,19 @@ final class GolemCommand {
 		Programs.assign(golem, parsed.program());
 		context.getSource().sendSuccess(() -> Component.translatableWithFallback(
 			"command.copper-golem-workers-justfatlard.set", "Its program, homed where it stands:\n%s", parsed.program().print().strip()), false);
+		return 1;
+	}
+
+	private static int edit(CommandContext<CommandSourceStack> context) {
+		CopperGolem golem = ownGolem(context.getSource());
+		if (golem == null) return 0;
+		ServerPlayer player = context.getSource().getPlayer();
+		if (!ProgramScreen.canShow(player)) {
+			context.getSource().sendFailure(Component.translatableWithFallback(
+				"command.copper-golem-workers-justfatlard.no_screen", "The program screen needs Pandorical on your side; /golem program set works without it"));
+			return 0;
+		}
+		ProgramScreen.open(player, golem);
 		return 1;
 	}
 

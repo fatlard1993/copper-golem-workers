@@ -20,7 +20,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>A golem is owned by the player who built it, or claimed by the first player to sneak-use it
  * with an empty hand while nobody owns it. One somebody owns stays theirs, and its owner doing the
- * same becomes it ({@link Possession}). A golem nobody owns is nobody: it opens only what is open to
+ * same becomes it ({@link Possession}); its owner using it with an empty hand, not sneaking, opens its
+ * program ({@link ProgramScreen}). A golem nobody owns is nobody: it opens only what is open to
  * everyone.
  */
 public final class Owners {
@@ -61,10 +62,16 @@ public final class Owners {
 
 	static void register() {
 		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-			if (hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown() || !player.getMainHandItem().isEmpty()) {
-				return InteractionResult.PASS;
-			}
+			if (hand != InteractionHand.MAIN_HAND || !player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
 			if (!(entity instanceof CopperGolem golem) || !isWorker(golem)) return InteractionResult.PASS;
+			if (!player.isShiftKeyDown()) {
+				// Vanilla hands over what a golem holds to an empty hand; only an empty-handed golem opens.
+				if (!golem.getMainHandItem().isEmpty() || !player.getUUID().equals(of(golem))) return InteractionResult.PASS;
+				if (!(player instanceof ServerPlayer server)) return InteractionResult.SUCCESS;
+				if (!ProgramScreen.canShow(server)) return InteractionResult.PASS;
+				ProgramScreen.open(server, golem);
+				return InteractionResult.SUCCESS_SERVER;
+			}
 			if (!(player instanceof ServerPlayer server)) return InteractionResult.SUCCESS;
 			return claim(server, golem);
 		});
