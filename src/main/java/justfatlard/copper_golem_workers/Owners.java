@@ -20,9 +20,9 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>A golem is owned by the player who built it, or claimed by the first player to sneak-use it
  * with an empty hand while nobody owns it. One somebody owns stays theirs, and its owner doing the
- * same becomes it ({@link Possession}); its owner using it with an empty hand, not sneaking, opens its
- * program ({@link ProgramScreen}). A golem nobody owns is nobody: it opens only what is open to
- * everyone.
+ * same opens its programs ({@link ProgramScreen}), whose Record button becomes it ({@link Possession});
+ * on a client without the screen, it becomes it straight away. A golem nobody owns is nobody: it opens
+ * only what is open to everyone.
  */
 public final class Owners {
 	private Owners() {}
@@ -64,15 +64,13 @@ public final class Owners {
 		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
 			if (hand != InteractionHand.MAIN_HAND || !player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
 			if (!(entity instanceof CopperGolem golem) || !isWorker(golem)) return InteractionResult.PASS;
-			if (!player.isShiftKeyDown()) {
-				// Vanilla hands over what a golem holds to an empty hand; only an empty-handed golem opens.
-				if (!golem.getMainHandItem().isEmpty() || !player.getUUID().equals(of(golem))) return InteractionResult.PASS;
-				if (!(player instanceof ServerPlayer server)) return InteractionResult.SUCCESS;
-				if (!ProgramScreen.canShow(server)) return InteractionResult.PASS;
+			// Sneaking, as a plain empty hand is vanilla's: it takes what the golem holds.
+			if (!player.isShiftKeyDown()) return InteractionResult.PASS;
+			if (!(player instanceof ServerPlayer server)) return InteractionResult.SUCCESS;
+			if (server.getUUID().equals(of(golem)) && ProgramScreen.canShow(server)) {
 				ProgramScreen.open(server, golem);
 				return InteractionResult.SUCCESS_SERVER;
 			}
-			if (!(player instanceof ServerPlayer server)) return InteractionResult.SUCCESS;
 			return claim(server, golem);
 		});
 	}
@@ -84,7 +82,7 @@ public final class Owners {
 			player.sendOverlayMessage(Component.translatableWithFallback(
 				"message.copper-golem-workers-justfatlard.claimed", "This copper golem works for you now"));
 		} else if (owner.equals(player.getUUID())) {
-			// Its owner, asking again: becomes it, to show it what to do.
+			// Its owner, on a client with no program screen and so no Record button there: becomes it.
 			if (!Possession.start(player, golem)) {
 				player.sendOverlayMessage(Component.translatableWithFallback(
 					"message.copper-golem-workers-justfatlard.busy", "Not now: one of you is busy"));

@@ -65,13 +65,14 @@ import org.jspecify.annotations.Nullable;
 /**
  * Showing a golem what to do by being it for a minute.
  *
- * <p>Its owner sneak-uses it with an empty hand and becomes it: shrunk to its height so they see from
+ * <p>Its owner presses Record on its program screen (or, on a client without one, sneak-uses it with an
+ * empty hand) and becomes it: shrunk to its height so they see from
  * its eyes, with its reach, holding what it holds, and nothing else. The golem follows them, so
  * everyone else sees the golem at work. Everything they do goes through the golem's own hands: a
  * container gives a whole stack or takes what is held, with no screen; a block in hand is placed the
  * golem's way; left click breaks as a copper pickaxe does. Each is written down as a step, by
  * position. Holding sneak, or the minute running out, ends it: the player is put back where they
- * were with everything they had, and the golem is given what was recorded.
+ * were with everything they had, the golem is given what was recorded, and the screen opens on it.
  *
  * <p>The player's own things are set aside on the player, saved: a crash or a disconnect in the
  * middle gives every item back the next time they are in the world.
@@ -134,10 +135,10 @@ public final class Possession {
 
 	static void register() {
 		ServerTickEvents.END_SERVER_TICK.register(Possession::tick);
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> finish(handler.getPlayer(), true));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> finish(handler.getPlayer(), true, false));
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> recover(handler.getPlayer()));
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-			for (ServerPlayer player : server.getPlayerList().getPlayers()) finish(player, true);
+			for (ServerPlayer player : server.getPlayerList().getPlayers()) finish(player, true, false);
 		});
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
 			!(entity instanceof ServerPlayer player && isPossessing(player)) && !(entity instanceof CopperGolem golem && isPossessed(golem)));
@@ -374,9 +375,19 @@ public final class Possession {
 
 	// Ending.
 
-	/** Puts the player back as they were and, when {@code keep}, gives the golem what was recorded. */
 	static void finish(ServerPlayer player, boolean keep) {
+		finish(player, keep, true);
+	}
+
+	/**
+	 * Puts the player back as they were and, when {@code keep}, gives the golem what was recorded; when
+	 * {@code staying}, the program screen opens on it for a player whose client has one. A player leaving
+	 * gets no screen: nobody would see it, and nobody would close it.
+	 */
+	private static void finish(ServerPlayer player, boolean keep, boolean staying) {
 		Live live = LIVE.remove(player.getUUID());
+		@Nullable CopperGolem reopenOn = null;
+		Library.@Nullable Saved reopenWith = null;
 		if (live != null) {
 			CopperGolem golem = live.golem;
 			ServerLevel level = (ServerLevel) player.level();
@@ -397,7 +408,10 @@ public final class Possession {
 				boolean[] kept = new boolean[1];
 				Library.Saved saved = Library.keep(player, "Recorded", program.print(), kept);
 				Programs.assign(golem, saved, live.home);
-				player.sendSystemMessage(kept[0]
+				if (kept[0] && staying && ProgramScreen.canShow(player)) {
+					reopenOn = golem;
+					reopenWith = saved;
+				} else player.sendSystemMessage(kept[0]
 					? Component.translatableWithFallback("message.copper-golem-workers-justfatlard.recorded",
 						"Its program, kept as %s:\n%s", saved.name(), program.print().strip())
 					: Component.translatableWithFallback("message.copper-golem-workers-justfatlard.recorded_full",
@@ -408,6 +422,8 @@ public final class Possession {
 			}
 		}
 		recover(player);
+		// After recover, which puts the player back beside the golem, where the screen is used from.
+		if (reopenOn != null) ProgramScreen.recorded(player, reopenOn, reopenWith);
 	}
 
 	/** Gives back whatever a stash holds: at the end of a recording, or at the next join after a crash. */

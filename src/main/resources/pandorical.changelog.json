@@ -3,6 +3,10 @@
 		"Copper golems sort properly: they remember which chest holds what, carry whole stacks, file an item with no chest of its own beside the things most like it, and open only what their owner may."
 	],
 	"versions": {
+		"1.1.0": [
+			"Sneak and right-click your own golem with an empty hand to open its programs; a plain right-click is the game's again, taking what the golem holds.",
+			"Record, in the program screen, makes you the golem to show it what to do, and when you finish the screen opens on the program you showed it, to change or run. On a client without the screen, sneak-using your golem still makes you it."
+		],
 		"1.0.0": [
 			"A copper golem remembers what it saw in each chest and walks a stack straight to the chest that holds it.",
 			"It carries a whole stack at a time, as big as the chest it came from holds.",
