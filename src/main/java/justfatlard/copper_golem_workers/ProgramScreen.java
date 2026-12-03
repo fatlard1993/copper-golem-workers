@@ -144,6 +144,15 @@ public final class ProgramScreen {
 		show(player);
 	}
 
+	/** Opens again after a recording, on the program it made, for the recording to be a start on writing it. */
+	static void recorded(ServerPlayer player, CopperGolem golem, Library.Saved program) {
+		if (!canShow(player)) return;
+		Editing editing = new Editing(golem.getUUID(), program.id());
+		editing.said = "Recorded";
+		EDITING.put(player.getUUID(), editing);
+		show(player);
+	}
+
 	/** The programs shown as chips: Sort, the player's own, then new ones not yet saved. */
 	private static List<Working> chips(ServerPlayer player, Editing editing) {
 		List<Working> chips = new ArrayList<>();
@@ -256,11 +265,12 @@ public final class ProgramScreen {
 		y += 12;
 
 		boolean runs = current.id.equals(running) && !current.changed();
-		over.add(button("save", PAD, y, 50, BUTTON, "Save", readOnly ? "Sort is built in" : "Keep it, and update every golem of yours running it")
+		over.add(button("save", PAD, y, 44, BUTTON, "Save", readOnly ? "Sort is built in" : "Keep it, and update every golem of yours running it")
 			.prop(ComponentType.PROP_STYLE, "accepted").prop(ComponentType.PROP_ENABLED, String.valueOf(!readOnly)));
-		over.add(button("run", PAD + 54, y, 60, BUTTON, runs ? "Running" : "Run this", runs ? "This golem runs it" : "Save it if need be, and give it to this golem")
+		over.add(button("run", PAD + 48, y, 56, BUTTON, runs ? "Running" : "Run this", runs ? "This golem runs it" : "Save it if need be, and give it to this golem")
 			.prop(ComponentType.PROP_ENABLED, String.valueOf(!runs)).prop(ComponentType.PROP_ACCENT, hex(current.colour)));
-		over.add(text("said", PAD + 120, y + 5, said(editing, current), FAINT));
+		over.add(button("record", PAD + 108, y, 50, BUTTON, "Record", "Become the golem and show it what to do: what you do is a new program. What is not saved here is lost"));
+		over.add(text("said", PAD + 164, y + 5, said(editing, current), FAINT));
 		over.add(button("close", WIDTH - PAD - 50, y, 50, BUTTON, "Close", "Close; what is not saved is lost"));
 		y += BUTTON + PAD;
 
@@ -459,6 +469,16 @@ public final class ProgramScreen {
 					editing.said = "It runs " + program.name();
 				}
 				show(player);
+			}
+			case "record" -> {
+				// Closed first: becoming the golem moves the player, and the screen would stay open over it.
+				PandoricalApi.screens().close(player, editing.screenId);
+				EDITING.remove(player.getUUID());
+				if (!Possession.start(player, golem)) {
+					open(player, golem);
+					EDITING.get(player.getUUID()).said = "Not now: busy";
+					show(player);
+				}
 			}
 			case "close" -> {
 				PandoricalApi.screens().close(player, editing.screenId);

@@ -16,7 +16,7 @@ The copper golem's sorting is a good idea done blind. It carries an item to the 
 
 ## Who It Works For
 
-A copper golem works for the player who built it. A golem nobody owns (built by a dispenser, or there before this mod) is claimed by the first player to **sneak and right-click it with an empty hand**. Doing it again tells you whose it is.
+A copper golem works for the player who built it. A golem nobody owns (built by a dispenser, or there before this mod) is claimed by the first player to **sneak and right-click it with an empty hand**. Doing that to your own golem opens its programs; to anyone else's, it tells you whose it is.
 
 A golem opens what its owner may open, and nothing more:
 
@@ -73,7 +73,9 @@ A step it cannot do stops the run: it puffs smoke, puts back whatever it was car
 
 ### Showing It
 
-**Sneak and right-click your own golem with an empty hand and you become it** for a minute: its size, its reach, holding only what it holds. Everything you do is written down as a step: open a container to take its first stack or put yours, place, break, press, flip, step on a pressure plate. Hold sneak to finish, and you are back where you stood with everything you had. Your things are kept safe meanwhile, even through a crash.
+**Press Record in your golem's programs and you become it** for a minute: its size, its reach, holding only what it holds. Everything you do is written down as a step: open a container to take its first stack or put yours, place, break, press, flip, step on a pressure plate. Hold sneak to finish, and you are back where you stood with everything you had, looking at what you showed it: a new program, its steps ready to change, run or build on. Your things are kept safe meanwhile, even through a crash.
+
+On a client without the program screen, sneaking and right-clicking your own golem with an empty hand becomes it straight away, and what you showed it comes back in chat.
 
 ### Your Programs
 
@@ -83,7 +85,7 @@ Save a program and every golem of yours running it takes the change.
 
 ### Editing Them
 
-**Right-click your own golem with an empty hand** (while it holds nothing) to open your programs, or look at it and use `/golem program edit`. A chip across the top for each program; the one the golem runs is green. The chosen one shows two ways, and you can switch between them freely:
+**Sneak and right-click your own golem with an empty hand** to open your programs, or look at it and use `/golem program edit`. A plain right-click is the game's own: it takes what the golem is holding. A chip across the top for each program; the one the golem runs is green. The chosen one shows two ways, and you can switch between them freely:
 
 - **Blocks**: a row a step, with a box for each item and place. Add steps with the verb buttons, and move or remove them with the arrows and the cross.
 - **Text**: a line a step, as written above.

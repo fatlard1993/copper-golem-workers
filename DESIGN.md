@@ -46,8 +46,9 @@ only unlocked and public things.
 
 ## Stage 2: programs
 
-- **Recording by possession.** Sneak-use your own golem with an empty hand and
-  become it for a short time: its eyes, reach, speed and one stack in hand.
+- **Recording by possession.** Press Record in your golem's program screen
+  (or, on a client without one, sneak-use it with an empty hand) and become
+  it for a short time: its eyes, reach, speed and one stack in hand.
   What you do is recorded as intent, not motion: steps the golem pathfinds
   between on replay.
 - **Steps**: walk to, take, put, press, flip, step on, break (as a copper
@@ -64,6 +65,11 @@ only unlocked and public things.
 
 - A Pandorical screen with two views of one program: blocks, and free text.
   The text is what is saved, so the two round-trip exactly.
+- The screen opens on sneak-use with an empty hand, the gesture that claims
+  an unowned golem; a plain empty hand stays vanilla's, which takes what the
+  golem holds. Recording is a button on it, Record, not a gesture of its
+  own: showing is a way to start writing, so a finished recording opens
+  the screen on the program it made.
 - Redstone is the trigger language (observers, comparators, daylight
   sensors). Rather than the home block only, a trigger is a line of the
   program, `when powered <where>` (a run a pulse) or `while powered <where>`
