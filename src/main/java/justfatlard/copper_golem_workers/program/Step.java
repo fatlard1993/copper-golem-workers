@@ -46,6 +46,14 @@ public sealed interface Step {
 		}
 	}
 
+	/** Use what it holds on the nearest creature of a kind: shears on a sheep, a bucket on a cow. {@code who} as {@code near} takes it. */
+	record UseOn(String who) implements Step {
+		@Override
+		public String toString() {
+			return "use on nearest " + this.who;
+		}
+	}
+
 	/** Pick up matching items lying around a place, as many as its hand holds. */
 	record PickUp(ItemMatch item, Target near) implements Step {
 		@Override

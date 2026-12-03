@@ -74,6 +74,7 @@ public final class ProgramScreen {
 	/** The colour down the edge of a step, by what kind of thing it does. */
 	private static final Map<String, String> ACCENT = Map.ofEntries(
 		Map.entry("take", "#4A90D9"), Map.entry("put", "#4A90D9"), Map.entry("sort", "#4A90D9"), Map.entry("throw", "#4A90D9"), Map.entry("pick up", "#4A90D9"),
+		Map.entry("use on", "#D94A4A"),
 		Map.entry("use", "#D94A4A"),
 		Map.entry("break", "#B07A3A"), Map.entry("place", "#B07A3A"), Map.entry("place on", "#B07A3A"),
 		Map.entry("walk", "#5AAA5A"), Map.entry("wait", "#8A8A8A"),
@@ -83,6 +84,7 @@ public final class ProgramScreen {
 	/** A verb's own words, a darker shade of its accent: the accent itself is too light to read on the panel. */
 	private static final Map<String, String> INKS = Map.ofEntries(
 		Map.entry("take", "#FF2A5FA0"), Map.entry("put", "#FF2A5FA0"), Map.entry("sort", "#FF2A5FA0"), Map.entry("throw", "#FF2A5FA0"), Map.entry("pick up", "#FF2A5FA0"),
+		Map.entry("use on", "#FFA02828"),
 		Map.entry("use", "#FFA02828"),
 		Map.entry("break", "#FF7A5020"), Map.entry("place", "#FF7A5020"), Map.entry("place on", "#FF7A5020"),
 		Map.entry("walk", "#FF2F7A2F"), Map.entry("wait", "#FF555555"),
@@ -431,6 +433,7 @@ public final class ProgramScreen {
 	private static String hint(String verb) {
 		return switch (verb) {
 			case "when", "while" -> "Say when it runs: " + verb + " a block is powered";
+			case "use on" -> "Use what it holds on the nearest creature of a kind: shears on a sheep, a bucket on a cow";
 			case "pick up" -> "Walk to items lying around a place and pick them up, as many as its hand holds";
 			case "place on" -> "Place what it holds on top of a block, where there is room: a sapling on grass";
 			case "repeat" -> "Run the steps between this and its end a number of times";
@@ -494,14 +497,14 @@ public final class ProgramScreen {
 					parts.add(text("join:" + i, x + 78, y + 7, shape.joins().get(0), INK));
 					parts.add(input("f:" + i + ":1", x + 104, y + 2, room - 104 - (readOnly ? 0 : POINT), fields.get(1), !readOnly));
 				}
-				case "walk", "throw", "when", "while" -> {
+				case "walk", "throw", "when", "while", "use on" -> {
 					parts.add(text("join:" + i, x, y + 7, shape.joins().get(0), INK));
 					int gap = switch (shape.verb()) {
 						case "walk" -> 16;
 						case "throw" -> 40;
 						default -> 46;
 					};
-					parts.add(input("f:" + i + ":0", x + gap, y + 2, room - gap - (readOnly ? 0 : POINT), fields.get(0), !readOnly));
+					parts.add(input("f:" + i + ":0", x + gap, y + 2, room - gap - (readOnly || Draft.placeField(shape.verb()) < 0 ? 0 : POINT), fields.get(0), !readOnly));
 				}
 				case "wait" -> {
 					parts.add(input("f:" + i + ":0", x, y + 2, 40, fields.get(0), !readOnly));

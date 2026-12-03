@@ -6,6 +6,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -32,25 +34,43 @@ public final class Tool {
 		return !state.isAir() && state.getDestroySpeed(level, pos) >= 0F;
 	}
 
-	/** How much of the block one tick of work breaks, out of 1: a player's formula, with a copper pickaxe. */
-	public static float progressPerTick(ServerLevel level, BlockPos pos, BlockState state) {
+	/**
+	 * What it breaks a block with: what it holds, an axe say, when that is better at the block than its own
+	 * copper pickaxe, faster or getting drops the pickaxe would not, and the pickaxe otherwise.
+	 */
+	public static ItemStack using(BlockState state, ItemStack held) {
+		if (held.isEmpty()) return PICKAXE;
+		boolean better = held.getDestroySpeed(state) > PICKAXE.getDestroySpeed(state)
+			|| state.requiresCorrectToolForDrops() && held.isCorrectToolForDrops(state) && !PICKAXE.isCorrectToolForDrops(state);
+		return better ? held : PICKAXE;
+	}
+
+	/** How much of the block one tick of work breaks, out of 1: a player's formula, with the tool it breaks with. */
+	public static float progressPerTick(ServerLevel level, BlockPos pos, BlockState state, ItemStack held) {
 		float hardness = state.getDestroySpeed(level, pos);
 		if (hardness == 0F) return 1F;
-		return PICKAXE.getDestroySpeed(state) / hardness / (rightTool(state) ? 30F : 100F);
+		ItemStack tool = using(state, held);
+		return tool.getDestroySpeed(state) / hardness / (rightTool(state, tool) ? 30F : 100F);
 	}
 
-	private static boolean rightTool(BlockState state) {
-		return !state.requiresCorrectToolForDrops() || PICKAXE.isCorrectToolForDrops(state);
+	private static boolean rightTool(BlockState state, ItemStack tool) {
+		return !state.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(state);
 	}
 
-	/** Breaks the block and returns what it drops, nothing where a copper pickaxe is the wrong tool. */
-	public static List<ItemStack> breakBlock(ServerLevel level, BlockPos pos, Entity breaker) {
+	/**
+	 * Breaks the block and returns what it drops, nothing where its tool is the wrong one. A held tool that
+	 * did the breaking wears as a player's would, in the hand of {@code holder}.
+	 */
+	public static List<ItemStack> breakBlock(ServerLevel level, BlockPos pos, LivingEntity breaker, ItemStack held, LivingEntity holder) {
 		BlockState state = level.getBlockState(pos);
 		BlockEntity blockEntity = level.getBlockEntity(pos);
-		List<ItemStack> drops = rightTool(state) ? Block.getDrops(state, level, pos, blockEntity, breaker, PICKAXE) : List.of();
+		ItemStack tool = using(state, held);
+		float hardness = state.getDestroySpeed(level, pos);
+		List<ItemStack> drops = rightTool(state, tool) ? Block.getDrops(state, level, pos, blockEntity, breaker, tool) : List.of();
 		level.destroyBlockProgress(breaker.getId(), pos, -1);
 		level.destroyBlock(pos, false, breaker);
-		state.spawnAfterBreak(level, pos, PICKAXE, true);
+		state.spawnAfterBreak(level, pos, tool, true);
+		if (tool == held && hardness > 0F && held.isDamageableItem()) held.hurtAndBreak(1, holder, EquipmentSlot.MAINHAND);
 		return drops;
 	}
 

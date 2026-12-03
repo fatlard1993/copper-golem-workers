@@ -12,6 +12,12 @@ import justfatlard.copper_golem_workers.program.Program;
 import justfatlard.copper_golem_workers.program.Step;
 import justfatlard.copper_golem_workers.program.Target;
 import justfatlard.copper_golem_workers.program.Trigger;
+import net.fabricmc.fabric.api.entity.FakePlayer;
+import net.minecraft.world.entity.Shearable;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.item.Items;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -183,6 +189,7 @@ final class Runner {
 			}
 			case Step.Take take -> this.atContainer(level, golem, take.from(), take.item(), true);
 			case Step.Put put -> this.atContainer(level, golem, put.into(), put.item(), false);
+			case Step.UseOn useOn -> this.useOn(level, golem, useOn.who());
 			case Step.Use use -> this.atBlock(level, golem, use.at(), this::use);
 			case Step.Place place -> this.atBlock(level, golem, place.at(), this::place);
 			case Step.Throw toss -> this.atBlock(level, golem, toss.toward(), this::toss);
@@ -286,19 +293,21 @@ final class Runner {
 
 	/** {@code player}: any player; a mob's id or #tag: one of those; anything else: the player by that name. */
 	private boolean someoneNear(ServerLevel level, CopperGolem golem, String who) {
-		AABB around = golem.getBoundingBox().inflate(NEAR);
-		if (who.equals("player")) return !level.getEntitiesOfClass(Player.class, around, player -> !player.isSpectator()).isEmpty();
+		return !level.getEntitiesOfClass(Entity.class, golem.getBoundingBox().inflate(NEAR), whoMatches(golem, who)).isEmpty();
+	}
+
+	/** Who a word means: any player, a mob's id or tag, or else a player of that name. */
+	private static java.util.function.Predicate<Entity> whoMatches(CopperGolem golem, String who) {
+		if (who.equals("player")) return entity -> entity instanceof Player player && !player.isSpectator();
 		boolean tag = who.startsWith("#");
 		Identifier id = Identifier.tryParse(tag ? who.substring(1) : who.contains(":") ? who : "minecraft:" + who);
 		if (id != null && tag) {
 			TagKey<EntityType<?>> kind = TagKey.create(Registries.ENTITY_TYPE, id);
-			return !level.getEntitiesOfClass(Entity.class, around, entity -> entity != golem && entity.typeHolder().is(kind)).isEmpty();
+			return entity -> entity != golem && entity.typeHolder().is(kind);
 		}
 		Optional<EntityType<?>> type = id == null ? Optional.empty() : BuiltInRegistries.ENTITY_TYPE.getOptional(id);
-		if (type.isPresent()) {
-			return !level.getEntitiesOfClass(Entity.class, around, entity -> entity != golem && entity.getType() == type.get()).isEmpty();
-		}
-		return !level.getEntitiesOfClass(Player.class, around, player -> player.getGameProfile().name().equalsIgnoreCase(who)).isEmpty();
+		if (type.isPresent()) return entity -> entity != golem && entity.getType() == type.get();
+		return entity -> entity instanceof Player player && player.getGameProfile().name().equalsIgnoreCase(who);
 	}
 
 	private void waitFor(CopperGolem golem, int total) {
@@ -336,8 +345,65 @@ final class Runner {
 				lever.pull(state, level, pos, null);
 				yield true;
 			}
-			default -> false;
+			default -> !golem.getMainHandItem().isEmpty() && this.withTool(level, golem, player ->
+				player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+					new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false))).consumesAction());
 		};
+	}
+
+	/**
+	 * Uses what the golem holds through a stand-in player at the golem, as the game's own items and mobs
+	 * only answer a player: it goes into that player's hand, and back to the golem's however it came out,
+	 * worn, used up or turned into something else (a bucket filled with milk).
+	 */
+	private boolean withTool(ServerLevel level, CopperGolem golem, java.util.function.Predicate<Player> act) {
+		FakePlayer player = FakePlayer.get(level);
+		player.snapTo(golem.getX(), golem.getY(), golem.getZ(), golem.getYRot(), golem.getXRot());
+		player.setItemInHand(InteractionHand.MAIN_HAND, golem.getMainHandItem());
+		boolean done;
+		try {
+			done = act.test(player);
+		} finally {
+			golem.setItemSlot(EquipmentSlot.MAINHAND, player.getMainHandItem());
+			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		}
+		golem.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+		return done;
+	}
+
+	/** How close it comes to a creature to use its tool on it. */
+	private static final double TOUCH = 1.8;
+
+	/** Walks to the nearest matching creature what it holds would do something to, and uses it on it. */
+	private void useOn(ServerLevel level, CopperGolem golem, String who) {
+		ItemStack tool = golem.getMainHandItem();
+		if (tool.isEmpty()) {
+			this.fail(level, golem, "it was holding nothing to use");
+			return;
+		}
+		java.util.function.Predicate<Entity> kind = whoMatches(golem, who);
+		Entity target = level.getEntitiesOfClass(Entity.class, golem.getBoundingBox().inflate(NEAREST_ACROSS, NEAREST_UP, NEAREST_ACROSS), entity -> kind.test(entity)
+				&& !(entity instanceof Player) && !(entity instanceof Shearable shearable && tool.is(Items.SHEARS) && !shearable.readyForShearing()))
+			.stream().min(java.util.Comparator.comparingDouble(entity -> golem.distanceToSqr(entity))).orElse(null);
+		// None to use it on, every sheep shorn, is a farm waiting, not a fault: on, as pick up goes on with nothing lying.
+		if (target == null) {
+			this.next();
+			return;
+		}
+		if (golem.distanceTo(target) > TOUCH) {
+			if (this.phase != Phase.GO) {
+				this.phase = Phase.GO;
+				this.ticks = 0;
+			}
+			// Right up to it: close enough by blocks, a block beside its block, can still be farther than a touch,
+			// and the walk would stop there for good.
+			BehaviorUtils.setWalkAndLookTargetMemories(golem, target, this.speed, 0);
+			if (++this.ticks > WALK_GIVE_UP) this.fail(level, golem, "it could not get to the " + who);
+			return;
+		}
+		this.phase = Phase.FIND;
+		if (this.withTool(level, golem, player -> player.interactOn(target, InteractionHand.MAIN_HAND, new Vec3(0, target.getBbHeight() / 2, 0)).consumesAction())) this.next();
+		else this.fail(level, golem, "what it holds did nothing to the " + who);
 	}
 
 	private boolean place(ServerLevel level, CopperGolem golem, BlockPos pos, BlockState state) {
@@ -478,13 +544,14 @@ final class Runner {
 		Hands.stand(golem);
 		if (this.ticks++ % 5 == 0) golem.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
 
-		this.broken += Tool.progressPerTick(level, pos, state);
+		this.broken += Tool.progressPerTick(level, pos, state, golem.getMainHandItem());
 		if (this.broken < 1F) {
 			level.destroyBlockProgress(golem.getId(), pos, (int) (this.broken * 10F));
 			return;
 		}
 		this.phase = Phase.FIND;
-		for (ItemStack drop : Tool.breakBlock(level, pos, golem)) {
+		// Into its hand, where they go with what is there; beside the block, held by a tool or anything else.
+		for (ItemStack drop : Tool.breakBlock(level, pos, golem, golem.getMainHandItem(), golem)) {
 			ItemStack left = Hands.intoHand(golem, drop);
 			if (!left.isEmpty()) Block.popResource(level, pos, left);
 		}

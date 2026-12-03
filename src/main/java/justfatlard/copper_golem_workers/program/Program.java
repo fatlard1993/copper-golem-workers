@@ -167,6 +167,11 @@ public record Program(Trigger trigger, List<Step> steps) {
 		return problems;
 	}
 
+	/** A player's name, a mob's id or a tag of them, as near and use on take one: which, the world says when it is asked. */
+	private static String who(String word) {
+		return word.startsWith("#") ? "#" + Words.shown(Words.namespaced(word.substring(1))) : word.equals("player") ? word : Words.shown(Words.namespaced(word));
+	}
+
 	private static Step step(String[] w) {
 		return switch (w[0]) {
 			case "take" -> {
@@ -180,7 +185,14 @@ public record Program(Trigger trigger, List<Step> steps) {
 				yield new Step.Put(ItemMatch.parse(w[1]), target(w, into + 1));
 			}
 			// press and flip were the two halves of use before it, and programs saved then still say them.
-			case "use", "press", "flip" -> new Step.Use(target(w, 1));
+			case "use", "press", "flip" -> {
+				if (w[0].equals("use") && w.length > 1 && w[1].equals("on")) {
+					if (w.length != 4 || !w[2].equals("nearest")) throw new IllegalArgumentException("use on nearest <mob or #tag>");
+					yield new Step.UseOn(who(w[3]));
+				}
+				yield new Step.Use(target(w, 1));
+			}
+
 			case "break" -> new Step.Break(target(w, 1));
 			case "place" -> w.length > 1 && w[1].equals("on") ? new Step.PlaceOn(target(w, 2)) : new Step.Place(target(w, 1));
 			case "pick" -> {
@@ -221,7 +233,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 				if (w.length != 1) throw new IllegalArgumentException("end takes nothing after it");
 				yield new Step.End();
 			}
-			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, pick up, throw, use, break, place, place on, walk, wait, sort, repeat, if, else, end, or when/while powered");
+			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, pick up, throw, use, use on, break, place, place on, walk, wait, sort, repeat, if, else, end, or when/while powered");
 		};
 	}
 
@@ -262,12 +274,12 @@ public record Program(Trigger trigger, List<Step> steps) {
 				if (w.length < 3 || !w[1].equals("near")) throw new IllegalArgumentException("items near <where>");
 				return new Condition.ItemsNear(target(w, 2));
 			}
+
 			default -> {}
 		}
 		if (w.length == 2 && w[1].equals("near")) {
 			// A player's name or a mob's id: which, the world says when it is asked. Either is a word an id could be.
-			String who = w[0].startsWith("#") ? "#" + Words.shown(Words.namespaced(w[0].substring(1))) : w[0].equals("player") ? w[0] : Words.shown(Words.namespaced(w[0]));
-			return new Condition.Near(who);
+			return new Condition.Near(who(w[0]));
 		}
 		List<String> words = java.util.Arrays.asList(w);
 		int has = words.indexOf("has");

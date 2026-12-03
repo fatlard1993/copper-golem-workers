@@ -18,6 +18,8 @@ class ProgramTest {
 			put any into 10 64 -3
 			throw toward nearest hopper
 			pick up #saplings near nearest #logs
+			use on nearest sheep
+			use on nearest #skeletons
 			place on nearest grass_block
 			use nearest #buttons
 			use 1 2 3
@@ -29,7 +31,7 @@ class ProgramTest {
 			""";
 		Program.Parsed parsed = Program.parse(text);
 		assertTrue(parsed.ok(), parsed.problems().toString());
-		assertEquals(12, parsed.program().steps().size());
+		assertEquals(14, parsed.program().steps().size());
 		assertEquals(text, parsed.program().print());
 		assertEquals(parsed.program(), Program.parse(parsed.program().print()).program());
 	}

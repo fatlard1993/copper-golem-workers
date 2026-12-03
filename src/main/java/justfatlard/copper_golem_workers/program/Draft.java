@@ -19,7 +19,7 @@ public final class Draft {
 	public record Shape(String verb, List<String> joins, List<String> fields) {}
 
 	/** Every verb, in the order the blocks view offers them. */
-	public static final List<String> VERBS = List.of("take", "put", "pick up", "throw", "use", "break", "place", "place on", "walk", "wait", "sort", "repeat", "if", "else", "end", "when", "while");
+	public static final List<String> VERBS = List.of("take", "put", "pick up", "throw", "use", "use on", "break", "place", "place on", "walk", "wait", "sort", "repeat", "if", "else", "end", "when", "while");
 
 	private final List<String> lines;
 
@@ -133,7 +133,10 @@ public final class Draft {
 				? new Shape("place on", List.of(), List.of(String.join(" ", rest.subList(1, rest.size()))))
 				: new Shape(verb, List.of(), List.of(String.join(" ", rest)));
 			case "pick" -> split("pick up", "near", !rest.isEmpty() && rest.get(0).equalsIgnoreCase("up") ? rest.subList(1, rest.size()) : rest);
-			case "use", "break", "wait", "repeat", "if" -> new Shape(verb, List.of(), List.of(String.join(" ", rest)));
+			case "use" -> !rest.isEmpty() && rest.get(0).equalsIgnoreCase("on")
+				? new Shape("use on", List.of("nearest"), List.of(after("nearest", rest.subList(1, rest.size()))))
+				: new Shape(verb, List.of(), List.of(String.join(" ", rest)));
+			case "break", "wait", "repeat", "if" -> new Shape(verb, List.of(), List.of(String.join(" ", rest)));
 			case "else", "end" -> new Shape(verb, List.of(), List.of());
 			case "press", "flip" -> new Shape("use", List.of(), List.of(String.join(" ", rest)));
 			case "walk" -> new Shape(verb, List.of("to"), List.of(after("to", rest)));
@@ -162,6 +165,7 @@ public final class Draft {
 			case "walk" -> "walk to " + here;
 			case "throw" -> "throw toward " + here;
 			case "pick up" -> "pick up any near " + here;
+			case "use on" -> "use on nearest sheep";
 			case "place on" -> "place on nearest grass_block";
 			case "wait" -> "wait 20";
 			case "sort" -> "sort";
