@@ -16,8 +16,8 @@ class ProgramTest {
 			take #logs from nearest chest
 			put any into 10 64 -3
 			throw toward nearest hopper
-			press nearest #buttons
-			flip 1 2 3
+			use nearest #buttons
+			use 1 2 3
 			break nearest stone
 			place -4 70 12
 			walk to nearest lodestone
@@ -32,6 +32,11 @@ class ProgramTest {
 	}
 
 	@Test
+	void pressAndFlipStillReadAsUse() {
+		assertEquals("use nearest #buttons\nuse 1 2 3\n", Program.parse("press nearest #buttons\nflip 1 2 3").program().print());
+	}
+
+	@Test
 	void bareNamesAreMinecraftsAndCaseDoesNotMatter() {
 		Program program = Program.parse("Take Cobblestone from NEAREST minecraft:chest").program();
 		assertEquals("take cobblestone from nearest chest\n", program.print());
@@ -41,8 +46,8 @@ class ProgramTest {
 
 	@Test
 	void semicolonsSplitStepsAndCommentsAreDropped() {
-		Program program = Program.parse("wait 5; sort // file it\n// a whole line\n\npress 0 0 0").program();
-		assertEquals(List.of(new Step.Wait(5), new Step.Sort(), new Step.Press(new Target.At(0, 0, 0))), program.steps());
+		Program program = Program.parse("wait 5; sort // file it\n// a whole line\n\nuse 0 0 0").program();
+		assertEquals(List.of(new Step.Wait(5), new Step.Sort(), new Step.Use(new Target.At(0, 0, 0))), program.steps());
 	}
 
 	@Test

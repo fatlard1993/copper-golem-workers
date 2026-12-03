@@ -25,10 +25,10 @@ import static justfatlard.copper_golem_workers.gametest.Kit.check;
 
 /**
  * A program run through every kind of step: logs taken from the nearest chest that has them and put
- * in another by position, a lever flipped, stone broken as a copper pickaxe breaks it (its
+ * in another by position, a lever used, stone broken as a copper pickaxe breaks it (its
  * cobblestone landing in the golem's hand) and that cobblestone placed back, and the nearest button
- * pressed by tag. Beside it, a golem told to break a block somebody else glued with Kragle leaves it
- * whole; the gluer's own golem breaks theirs.
+ * used by tag, written press as programs saved before use still say it. Beside it, a golem told to
+ * break a block somebody else glued with Kragle leaves it whole; the gluer's own golem breaks theirs.
  */
 public final class ProgramsRun implements FabricClientGameTest {
 
@@ -60,7 +60,7 @@ public final class ProgramsRun implements FabricClientGameTest {
 				Program.Parsed parsed = Program.parse(String.join("\n",
 					"take #logs from nearest chest",
 					"put any into " + into.getX() + " " + into.getY() + " " + into.getZ(),
-					"flip nearest lever",
+					"use nearest lever",
 					"break " + stone.getX() + " " + stone.getY() + " " + stone.getZ(),
 					"place " + stone.getX() + " " + stone.getY() + " " + stone.getZ(),
 					"press nearest #buttons",

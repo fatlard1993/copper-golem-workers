@@ -17,7 +17,7 @@ import java.util.List;
  * take #logs from nearest chest
  * walk to 10 64 -3
  * put any into nearest barrel
- * press nearest #buttons
+ * use nearest #buttons
  * </pre>
  */
 public record Program(Trigger trigger, List<Step> steps) {
@@ -100,8 +100,8 @@ public record Program(Trigger trigger, List<Step> steps) {
 				int into = keyword(w, "into", "put <item> into <where>");
 				yield new Step.Put(ItemMatch.parse(w[1]), target(w, into + 1));
 			}
-			case "press" -> new Step.Press(target(w, 1));
-			case "flip" -> new Step.Flip(target(w, 1));
+			// press and flip were the two halves of use before it, and programs saved then still say them.
+			case "use", "press", "flip" -> new Step.Use(target(w, 1));
 			case "break" -> new Step.Break(target(w, 1));
 			case "place" -> new Step.Place(target(w, 1));
 			case "throw" -> {
@@ -122,7 +122,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 				if (w.length != 1) throw new IllegalArgumentException("sort takes nothing after it");
 				yield new Step.Sort();
 			}
-			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, press, flip, break, place, walk, wait, sort, or when/while powered");
+			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, throw, use, break, place, walk, wait, sort, or when/while powered");
 		};
 	}
 

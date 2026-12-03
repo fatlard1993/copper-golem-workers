@@ -6,7 +6,8 @@
 		"1.1.0": [
 			"Sneak and right-click your own golem with an empty hand to open its programs; a plain right-click is the game's again, taking what the golem holds.",
 			"Record, in the program screen, makes you the golem to show it what to do, and when you finish the screen opens on the program you showed it, to change or run. On a client without the screen, sneak-using your golem still makes you it.",
-			"A new step, throw toward <where>: the golem throws the whole stack it holds to land there. Pressing the drop key while you are the golem records it."
+			"A new step, throw toward <where>: the golem throws the whole stack it holds to land there. Pressing the drop key while you are the golem records it.",
+			"press and flip are one step now, use <where>: it presses a button or flips a lever, whichever the block is. Programs that say press or flip still read."
 		],
 		"1.0.0": [
 			"A copper golem remembers what it saw in each chest and walks a stack straight to the chest that holds it.",

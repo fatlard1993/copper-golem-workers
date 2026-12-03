@@ -37,10 +37,10 @@ A golem can do more than sort. Give it a program and it runs that instead, step 
 ```
 take #logs from nearest chest
 put any into 10 64 -3
-flip nearest lever
+use nearest lever
 break 4 64 7
 place 4 64 7
-press nearest #buttons
+use nearest #buttons
 wait 40
 sort
 ```
@@ -50,7 +50,7 @@ sort
 | `take <item> from <where>` | Takes a whole stack from a container. Needs an empty hand |
 | `put <item> into <where>` | Puts what it holds into a container |
 | `throw toward <where>` | Throws the whole stack it holds to land there: into a hopper, onto a farm, at your feet |
-| `press <where>` / `flip <where>` | Presses a button, flips a lever |
+| `use <where>` | Uses a block as your hand would: presses a button, flips a lever. Programs that say `press` or `flip` still read |
 | `break <where>` | Breaks a block as a copper pickaxe does: as slowly, and with drops only where a copper pickaxe gets them. What drops lands in its hand |
 | `place <where>` | Places the block it holds |
 | `walk to <where>` | Walks there, onto a pressure plate or just to be there |
@@ -74,7 +74,7 @@ A step it cannot do stops the run: it puffs smoke, puts back whatever it was car
 
 ### Showing It
 
-**Press Record in your golem's programs and you become it** for a minute: its size, its reach, holding only what it holds. Everything you do is written down as a step: open a container to take its first stack or put yours, throw what you hold with the drop key, place, break, press, flip, step on a pressure plate. Hold sneak to finish, and you are back where you stood with everything you had, looking at what you showed it: a new program, its steps ready to change, run or build on. Your things are kept safe meanwhile, even through a crash.
+**Press Record in your golem's programs and you become it** for a minute: its size, its reach, holding only what it holds. Everything you do is written down as a step: open a container to take its first stack or put yours, throw what you hold with the drop key, place, break, use a button or lever, step on a pressure plate. Hold sneak to finish, and you are back where you stood with everything you had, looking at what you showed it: a new program, its steps ready to change, run or build on. Your things are kept safe meanwhile, even through a crash.
 
 On a client without the program screen, sneaking and right-clicking your own golem with an empty hand becomes it straight away, and what you showed it comes back in chat.
 
