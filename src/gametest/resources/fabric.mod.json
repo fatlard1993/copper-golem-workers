@@ -15,7 +15,8 @@
 			"justfatlard.copper_golem_workers.gametest.ProgramsRun",
 			"justfatlard.copper_golem_workers.gametest.PossessionRecords",
 			"justfatlard.copper_golem_workers.gametest.ScreenAndTrigger",
-			"justfatlard.copper_golem_workers.gametest.LibraryLimit"
+			"justfatlard.copper_golem_workers.gametest.LibraryLimit",
+			"justfatlard.copper_golem_workers.gametest.GolemsPictured"
 		]
 	},
 	"depends": {
