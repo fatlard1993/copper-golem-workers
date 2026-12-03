@@ -227,7 +227,9 @@ public record Program(Trigger trigger, List<Step> steps) {
 		return w[0].equals("when") ? new Trigger.WhenPowered(at) : new Trigger.WhilePowered(at);
 	}
 
-	private static final String CONDITIONS = "if powered <where>, if holding <item>, or if <where> has <item>, each with not if wanted";
+	private static final String CONDITIONS = "a condition: powered <where>, power <where> above <n>, holding <item>, <where> has <item>, "
+		+ "<where> is <block>, <where> is grown|full|empty, player near, <name or mob> near, items near <where>, "
+		+ "day, night, raining, hurt, exposed, weathered, oxidized; any of them after not";
 
 	private static Condition condition(String[] w) {
 		if (w.length == 0) throw new IllegalArgumentException(CONDITIONS);
@@ -235,16 +237,55 @@ public record Program(Trigger trigger, List<Step> steps) {
 			if (w.length > 1 && w[1].equals("not")) throw new IllegalArgumentException("one not is enough");
 			return new Condition.Not(condition(java.util.Arrays.copyOfRange(w, 1, w.length)));
 		}
-		if (w[0].equals("powered")) return new Condition.Powered(target(w, 1));
-		if (w[0].equals("holding")) {
-			if (w.length != 2) throw new IllegalArgumentException("if holding <item>");
-			return new Condition.Holding(ItemMatch.parse(w[1]));
+		if (w.length == 1 && Condition.WORDS.contains(w[0])) return new Condition.Word(w[0]);
+		switch (w[0]) {
+			case "powered" -> {
+				return new Condition.Powered(target(w, 1));
+			}
+			case "power" -> {
+				if (w.length < 4 || !w[w.length - 2].equals("above")) throw new IllegalArgumentException("power <where> above <0 to 14>");
+				int above = number(w[w.length - 1]);
+				if (above < 0 || above > 14) throw new IllegalArgumentException("power is 0 to 15, so above 0 to 14");
+				return new Condition.Power(target(java.util.Arrays.copyOfRange(w, 1, w.length - 2), 0), above);
+			}
+			case "holding" -> {
+				if (w.length == 2) return new Condition.Holding(1, ItemMatch.parse(w[1]));
+				if (w.length == 3) return new Condition.Holding(count(w[1]), ItemMatch.parse(w[2]));
+				throw new IllegalArgumentException("holding <item>, or holding <count> <item>");
+			}
+			case "items" -> {
+				if (w.length < 3 || !w[1].equals("near")) throw new IllegalArgumentException("items near <where>");
+				return new Condition.ItemsNear(target(w, 2));
+			}
+			default -> {}
 		}
-		int has = java.util.Arrays.asList(w).indexOf("has");
-		if (has > 0 && has == w.length - 2) {
-			return new Condition.Has(target(java.util.Arrays.copyOfRange(w, 0, has), 0), ItemMatch.parse(w[has + 1]));
+		if (w.length == 2 && w[1].equals("near")) {
+			// A player's name or a mob's id: which, the world says when it is asked. Either is a word an id could be.
+			String who = w[0].startsWith("#") ? "#" + Words.shown(Words.namespaced(w[0].substring(1))) : w[0].equals("player") ? w[0] : Words.shown(Words.namespaced(w[0]));
+			return new Condition.Near(who);
+		}
+		List<String> words = java.util.Arrays.asList(w);
+		int has = words.indexOf("has");
+		if (has > 0) {
+			Target at = target(java.util.Arrays.copyOfRange(w, 0, has), 0);
+			if (w.length == has + 2) return new Condition.Has(at, 1, ItemMatch.parse(w[has + 1]));
+			if (w.length == has + 3) return new Condition.Has(at, count(w[has + 1]), ItemMatch.parse(w[has + 2]));
+			throw new IllegalArgumentException("<where> has <item>, or <where> has <count> <item>");
+		}
+		int is = words.indexOf("is");
+		if (is > 0) {
+			Target at = target(java.util.Arrays.copyOfRange(w, 0, is), 0);
+			if (w.length != is + 2) throw new IllegalArgumentException("<where> is <block or #tag>, or <where> is grown, full or empty");
+			if (Condition.IsState.STATES.contains(w[is + 1])) return new Condition.IsState(at, w[is + 1]);
+			return new Condition.Is(at, BlockMatch.parse(w[is + 1]));
 		}
 		throw new IllegalArgumentException(CONDITIONS);
+	}
+
+	private static int count(String word) {
+		int count = number(word);
+		if (count < 1) throw new IllegalArgumentException("a count is 1 or more");
+		return count;
 	}
 
 	private static Target target(String[] w, int at) {

@@ -309,7 +309,7 @@ public final class ProgramScreen {
 		return switch (verb) {
 			case "when", "while" -> "Say when it runs: " + verb + " a block is powered";
 			case "repeat" -> "Run the steps between this and its end a number of times";
-			case "if" -> "Run the steps between this and its else or end only when: powered <where>, holding <item>, <where> has <item>, or not one of those";
+			case "if" -> "Run the steps between this and its else or end only when something holds: a block is or has something, is grown, full or empty, powered, someone is near, day, raining, hurt; or not";
 			case "else" -> "Inside an if: the steps after this run when it does not hold";
 			case "end" -> "Where a repeat or an if ends";
 			default -> "Add a " + verb + " step at the end";

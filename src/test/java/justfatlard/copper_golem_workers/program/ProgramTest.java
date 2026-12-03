@@ -58,8 +58,36 @@ class ProgramTest {
 		Program.Parsed parsed = Program.parse(text);
 		assertTrue(parsed.ok(), parsed.problems().toString());
 		assertEquals(text, parsed.program().print());
-		assertEquals(new Step.If(new Condition.Has(new Target.Nearest(new BlockMatch("minecraft:barrel", false)), new ItemMatch("minecraft:cobblestone", false))),
+		assertEquals(new Step.If(new Condition.Has(new Target.Nearest(new BlockMatch("minecraft:barrel", false)), 1, new ItemMatch("minecraft:cobblestone", false))),
 			parsed.program().steps().get(2));
+	}
+
+	@Test
+	void everyObservationReadsAndPrintsBackTheSame() {
+		String[] conditions = {
+			"powered nearest lever", "power 1 2 3 above 7", "power nearest chest above 0",
+			"holding any", "holding 16 cobblestone", "holding #logs",
+			"nearest chest has diamond", "1 2 3 has 32 #logs",
+			"1 2 3 is air", "nearest farmland is #crops", "nearest wheat is grown", "1 2 3 is full", "nearest barrel is empty",
+			"player near", "zombie near", "#raiders near", "some_mod:robot near", "steve near",
+			"items near 1 2 3", "items near nearest hopper",
+			"day", "night", "raining", "hurt", "exposed", "weathered", "oxidized",
+			"not raining", "not nearest chest is full",
+		};
+		for (String condition : conditions) {
+			String text = "if " + condition + "\n  sort\nend\n";
+			Program.Parsed parsed = Program.parse(text);
+			assertTrue(parsed.ok(), condition + ": " + parsed.problems());
+			assertEquals(text, parsed.program().print(), condition);
+		}
+	}
+
+	@Test
+	void badObservationsSayWhy() {
+		for (String condition : new String[] {"if glowing", "if holding 0 dirt", "if power 1 2 3 above 15", "if power 1 2 3", "if 1 2 is air",
+				"if items 1 2 3", "if nearest chest is", "if not not day", "if nearest chest has 0 dirt", "if 1 2 3 is grown red"}) {
+			assertFalse(Program.parse(condition + "\nend").ok(), condition);
+		}
 	}
 
 	@Test
