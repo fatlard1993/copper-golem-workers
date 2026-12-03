@@ -146,7 +146,7 @@ Save a program and every golem of yours running it takes the change.
 
 **Sneak and right-click your own golem with an empty hand** to open your programs, or look at it and use `/golem program edit`. A plain right-click is the game's own: it takes what the golem is holding. A chip across the top for each program; the one the golem runs is green. The chosen one shows two ways, and you can switch between them freely:
 
-- **Blocks**: a row a step, with a box for each item and place. Add steps with the verb buttons, and move or remove them with the arrows and the cross.
+- **Blocks**: a row a step, with a box for each item and place. Add steps with the verb buttons, and move or remove them with the arrows and the cross. The **◎** at the end of a place box points at a block for it: the screen closes, the next block you click goes into the box, and the screen opens again where you left it. Sneak to keep the box as it was.
 - **Text**: a line a step, as written above.
 
 ![The program screen open on a program called Cobble mover, in the blocks view: chips for Sort and three programs across the top, then rows for when powered, take cobblestone from the nearest copper chest, put cobblestone into a chest, and wait 20 ticks, over the verb buttons](screenshots/copper-golem-workers-screen.png)

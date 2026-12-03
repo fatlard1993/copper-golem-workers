@@ -144,6 +144,15 @@ public final class Draft {
 		};
 	}
 
+	/** Which of a verb's fields is a place, to be pointed at; -1 for a verb with none. */
+	public static int placeField(String verb) {
+		return switch (verb) {
+			case "take", "put", "pick up" -> 1;
+			case "walk", "throw", "when", "while", "use", "break", "place", "place on" -> 0;
+			default -> -1;
+		};
+	}
+
 	/** A new line of this verb, with fields to start from. */
 	public static String fresh(String verb, String here) {
 		return switch (verb) {
