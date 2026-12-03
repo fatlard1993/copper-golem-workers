@@ -64,5 +64,8 @@ only unlocked and public things.
 
 - A Pandorical screen with two views of one program: blocks, and free text.
   The text is what is saved, so the two round-trip exactly.
-- A program runs when the golem's home block is powered: redstone is the
-  trigger language (observers, comparators, daylight sensors).
+- Redstone is the trigger language (observers, comparators, daylight
+  sensors). Rather than the home block only, a trigger is a line of the
+  program, `when powered <where>` (a run a pulse) or `while powered <where>`
+  (runs while powered), so it is written, read and edited like a step, and
+  can watch any block, including the nearest of a kind. No line: it loops.

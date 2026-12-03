@@ -54,4 +54,20 @@ class ProgramTest {
 	void tooManyStepsIsAProblem() {
 		assertFalse(Program.parse("wait 1;".repeat(Program.MOST_STEPS + 1)).ok());
 	}
+
+	@Test
+	void aTriggerLinePrintsFirstWhereverItWasWritten() {
+		Program program = Program.parse("take any from 1 2 3\nWhen Powered nearest #buttons").program();
+		assertEquals(new Trigger.WhenPowered(new Target.Nearest(new BlockMatch("minecraft:buttons", true))), program.trigger());
+		assertEquals("when powered nearest #minecraft:buttons\ntake any from 1 2 3\n", program.print());
+		assertEquals(new Trigger.WhilePowered(new Target.At(4, 5, 6)), Program.parse("while powered 4 5 6; sort").program().trigger());
+		assertEquals(new Trigger.Always(), Program.parse("sort").program().trigger());
+	}
+
+	@Test
+	void onlyOneTrigger() {
+		Program.Parsed parsed = Program.parse("when powered 1 2 3\nsort\nwhile powered 1 2 3");
+		assertEquals(List.of(3), parsed.problems().stream().map(Program.Problem::line).toList());
+		assertFalse(Program.parse("when 1 2 3").ok());
+	}
 }

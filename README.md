@@ -56,6 +56,17 @@ sort
 
 An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. For taking and putting, nearest means the nearest container that can do it. Bare names are Minecraft's.
 
+### When It Runs
+
+A program runs over and over unless a line says when:
+
+| Line | Runs |
+|---|---|
+| `when powered <where>` | once each time that block becomes powered. A pulse that comes while it is busy runs it once more after |
+| `while powered <where>` | over and over, for as long as that block is powered |
+
+Anything redstone can do can set a golem off: a button, an observer, a daylight sensor, a comparator reading a chest. A lever, button or pressure plate counts as powered when it is on; any other block when power reaches it.
+
 A step it cannot do stops the run: it puffs smoke, puts back whatever it was carrying, walks home and rests before starting over. Its owner can ask why with `/golem program`, which says which step stopped and what was wrong.
 
 ### Showing It

@@ -9,6 +9,7 @@ import justfatlard.copper_golem_workers.program.ItemMatch;
 import justfatlard.copper_golem_workers.program.Program;
 import justfatlard.copper_golem_workers.program.Step;
 import justfatlard.copper_golem_workers.program.Target;
+import justfatlard.copper_golem_workers.program.Trigger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -35,6 +36,7 @@ import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -76,6 +78,17 @@ final class Runner {
 	private @Nullable BlockPos takenFrom;
 	private @Nullable ContainerInteractionState showing;
 
+	/** Whether this run has begun: a run waits on its trigger only before its first step. */
+	private boolean started;
+	/** Whether the trigger's block was powered last tick, or null before it was first looked at. */
+	private @Nullable Boolean wasPowered;
+	/** A {@code when powered} pulse not yet run. */
+	private boolean pulsed;
+	/** Where a {@code nearest} trigger was found, and when, as finding it searches thousands of blocks. */
+	private @Nullable BlockPos triggerAt;
+	private long triggerFound = Long.MIN_VALUE;
+	private static final int REFIND_TRIGGER = 100;
+
 	Runner(float speed, Map<ContainerInteractionState, OnTargetReachedInteraction> animations, Sorting sorting) {
 		this.speed = speed;
 		this.animations = animations;
@@ -110,7 +123,13 @@ final class Runner {
 			this.stop(golem);
 			this.running = program;
 			this.index = 0;
+			this.started = false;
+			this.wasPowered = null;
+			this.pulsed = false;
+			this.triggerAt = null;
+			this.triggerFound = Long.MIN_VALUE;
 		}
+		boolean triggered = this.watch(level, golem, program.trigger());
 		if (this.phase == Phase.PUT_BACK) {
 			this.putBack(level, golem);
 			return;
@@ -121,6 +140,7 @@ final class Runner {
 		}
 		if (this.index >= program.steps().size()) {
 			this.index = 0;
+			this.started = false;
 			this.phase = Phase.REST;
 			this.ticks = BETWEEN_RUNS;
 		}
@@ -128,6 +148,14 @@ final class Runner {
 			Hands.stand(golem);
 			if (--this.ticks <= 0) this.phase = Phase.FIND;
 			return;
+		}
+		if (!this.started) {
+			if (!triggered) {
+				Hands.stand(golem);
+				return;
+			}
+			this.started = true;
+			this.pulsed = false;
 		}
 
 		Step step = program.steps().get(this.index);
@@ -437,6 +465,45 @@ final class Runner {
 
 	// Moving on, and failing.
 
+	/**
+	 * Looks at the trigger's block every tick, so a pulse is seen even while a run is going, and says
+	 * whether a run may start now.
+	 */
+	private boolean watch(ServerLevel level, CopperGolem golem, Trigger trigger) {
+		Target target = switch (trigger) {
+			case Trigger.Always always -> null;
+			case Trigger.WhenPowered when -> when.at();
+			case Trigger.WhilePowered held -> held.at();
+		};
+		if (target == null) return true;
+		boolean powered = this.powered(level, golem, target);
+		if (Boolean.FALSE.equals(this.wasPowered) && powered) this.pulsed = true;
+		this.wasPowered = powered;
+		return trigger instanceof Trigger.WhilePowered ? powered : this.pulsed;
+	}
+
+	/**
+	 * Whether the block is powered: a lever, button or plate by its own state, which is the power it
+	 * gives out; anything else by the power reaching it, as a lamp or a door would take it.
+	 */
+	private boolean powered(ServerLevel level, CopperGolem golem, Target target) {
+		BlockPos pos = switch (target) {
+			case Target.At at -> new BlockPos(at.x(), at.y(), at.z());
+			case Target.Nearest nearest -> {
+				if (level.getGameTime() - this.triggerFound >= REFIND_TRIGGER) {
+					this.triggerAt = this.find(level, golem, target, state -> true, null);
+					this.triggerFound = level.getGameTime();
+				}
+				yield this.triggerAt;
+			}
+		};
+		if (pos == null || !level.isLoaded(pos)) return false;
+		BlockState state = level.getBlockState(pos);
+		if (state.hasProperty(BlockStateProperties.POWERED)) return state.getValue(BlockStateProperties.POWERED);
+		if (state.hasProperty(BlockStateProperties.POWER)) return state.getValue(BlockStateProperties.POWER) > 0;
+		return level.hasNeighborSignal(pos);
+	}
+
 	private void next() {
 		this.phase = Phase.FIND;
 		this.at = null;
@@ -453,6 +520,7 @@ final class Runner {
 		level.sendParticles(ParticleTypes.SMOKE, golem.getX(), golem.getY() + golem.getBbHeight(), golem.getZ(), 8, 0.2, 0.1, 0.2, 0.01);
 		golem.playSound(SoundEvents.COPPER_GOLEM_ITEM_NO_GET);
 		this.index = 0;
+		this.started = false;
 		this.at = null;
 		this.ticks = 0;
 		// A failed run must not leave the golem holding something, or every run after jams on it.

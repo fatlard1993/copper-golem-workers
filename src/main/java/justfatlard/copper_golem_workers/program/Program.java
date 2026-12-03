@@ -9,14 +9,17 @@ import java.util.List;
  * parsed program gives the same steps back in one canonical spelling, so the blocks view and the text
  * view of one program never disagree.
  *
+ * <p>One line may say when it runs ({@link Trigger}); without one it runs over and over.
+ *
  * <pre>
+ * when powered 10 65 -3
  * take #minecraft:logs from nearest minecraft:chest
  * walk to 10 64 -3
  * put any into nearest minecraft:barrel
  * press nearest #minecraft:buttons
  * </pre>
  */
-public record Program(List<Step> steps) {
+public record Program(Trigger trigger, List<Step> steps) {
 
 	/** Longer than any honest routine; a program past this is a mistake or a bomb. */
 	public static final int MOST_STEPS = 64;
@@ -25,6 +28,11 @@ public record Program(List<Step> steps) {
 
 	public Program {
 		steps = List.copyOf(steps);
+	}
+
+	/** Steps that run over and over. */
+	public Program(List<Step> steps) {
+		this(new Trigger.Always(), steps);
 	}
 
 	/** One line of text that is not a step, and why. Lines count from 1. */
@@ -45,6 +53,7 @@ public record Program(List<Step> steps) {
 	public static Parsed parse(String text) {
 		List<Step> steps = new ArrayList<>();
 		List<Problem> problems = new ArrayList<>();
+		Trigger trigger = new Trigger.Always();
 		String[] lines = text.split("\\R", -1);
 		for (int i = 0; i < lines.length; i++) {
 			String line = lines[i];
@@ -54,19 +63,26 @@ public record Program(List<Step> steps) {
 				String words = part.trim().toLowerCase(java.util.Locale.ROOT);
 				if (words.isEmpty()) continue;
 				try {
-					steps.add(step(words.split("\\s+")));
+					String[] w = words.split("\\s+");
+					if (w[0].equals("when") || w[0].equals("while")) {
+						if (!(trigger instanceof Trigger.Always)) throw new IllegalArgumentException("only one when or while line");
+						trigger = trigger(w);
+					} else {
+						steps.add(step(w));
+					}
 				} catch (IllegalArgumentException e) {
 					problems.add(new Problem(i + 1, e.getMessage()));
 				}
 			}
 		}
 		if (steps.size() > MOST_STEPS) problems.add(new Problem(lines.length, "more than " + MOST_STEPS + " steps"));
-		return problems.isEmpty() ? new Parsed(new Program(steps), List.of()) : new Parsed(new Program(List.of()), List.copyOf(problems));
+		return problems.isEmpty() ? new Parsed(new Program(trigger, steps), List.of()) : new Parsed(new Program(List.of()), List.copyOf(problems));
 	}
 
-	/** The canonical text: one step a line. */
+	/** The canonical text: the trigger first, then one step a line. */
 	public String print() {
 		StringBuilder out = new StringBuilder();
+		if (!(this.trigger instanceof Trigger.Always)) out.append(this.trigger).append('\n');
 		for (Step step : this.steps) out.append(step).append('\n');
 		return out.toString();
 	}
@@ -101,8 +117,15 @@ public record Program(List<Step> steps) {
 				if (w.length != 1) throw new IllegalArgumentException("sort takes nothing after it");
 				yield new Step.Sort();
 			}
-			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, press, flip, break, place, walk, wait or sort");
+			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, press, flip, break, place, walk, wait, sort, or when/while powered");
 		};
+	}
+
+	private static Trigger trigger(String[] w) {
+		String usage = w[0] + " powered <where>";
+		if (w.length < 2 || !w[1].equals("powered")) throw new IllegalArgumentException(usage);
+		Target at = target(w, 2);
+		return w[0].equals("when") ? new Trigger.WhenPowered(at) : new Trigger.WhilePowered(at);
 	}
 
 	private static Target target(String[] w, int at) {
