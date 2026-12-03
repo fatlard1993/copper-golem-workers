@@ -288,12 +288,8 @@ public final class Possession {
 		TransportItemTarget container = blockEntity == null ? null : TransportItemTarget.tryCreatePossibleTarget(blockEntity, level);
 
 		if (container != null) return takeOrPut(player, live, level, container);
-		if (state.getBlock() instanceof ButtonBlock) {
-			record(player, live, new Step.Press(at(pos)));
-			return InteractionResult.PASS;
-		}
-		if (state.getBlock() instanceof LeverBlock) {
-			record(player, live, new Step.Flip(at(pos)));
+		if (state.getBlock() instanceof ButtonBlock || state.getBlock() instanceof LeverBlock) {
+			record(player, live, new Step.Use(at(pos)));
 			return InteractionResult.PASS;
 		}
 		// A golem opens doors on its own way through; working one is not a step.

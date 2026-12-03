@@ -22,19 +22,11 @@ public sealed interface Step {
 		}
 	}
 
-	/** Press a button. */
-	record Press(Target at) implements Step {
+	/** Use a block as a hand would: a button pressed, a lever flipped. */
+	record Use(Target at) implements Step {
 		@Override
 		public String toString() {
-			return "press " + this.at;
-		}
-	}
-
-	/** Flip a lever. */
-	record Flip(Target at) implements Step {
-		@Override
-		public String toString() {
-			return "flip " + this.at;
+			return "use " + this.at;
 		}
 	}
 

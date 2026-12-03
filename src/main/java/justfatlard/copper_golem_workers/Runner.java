@@ -166,8 +166,7 @@ final class Runner {
 			}
 			case Step.Take take -> this.atContainer(level, golem, take.from(), take.item(), true);
 			case Step.Put put -> this.atContainer(level, golem, put.into(), put.item(), false);
-			case Step.Press press -> this.atBlock(level, golem, press.at(), this::press);
-			case Step.Flip flip -> this.atBlock(level, golem, flip.at(), this::flip);
+			case Step.Use use -> this.atBlock(level, golem, use.at(), this::use);
 			case Step.Place place -> this.atBlock(level, golem, place.at(), this::place);
 			case Step.Throw toss -> this.atBlock(level, golem, toss.toward(), this::toss);
 			case Step.Walk walk -> this.walk(level, golem, walk.to());
@@ -184,7 +183,7 @@ final class Runner {
 		if (--this.ticks <= 0) this.next();
 	}
 
-	// Blocks acted on in one go: press, flip, place.
+	// Blocks acted on in one go: use, place, throw.
 
 	private interface Act {
 		boolean apply(ServerLevel level, CopperGolem golem, BlockPos pos, BlockState state);
@@ -199,16 +198,19 @@ final class Runner {
 		else this.fail(level, golem, "that block is not one this step works");
 	}
 
-	private boolean press(ServerLevel level, CopperGolem golem, BlockPos pos, BlockState state) {
-		if (!(state.getBlock() instanceof ButtonBlock button)) return false;
-		if (!state.getValue(ButtonBlock.POWERED)) button.press(state, level, pos, null);
-		return true;
-	}
-
-	private boolean flip(ServerLevel level, CopperGolem golem, BlockPos pos, BlockState state) {
-		if (!(state.getBlock() instanceof LeverBlock lever)) return false;
-		lever.pull(state, level, pos, null);
-		return true;
+	/** What a hand's use does to the block: a button already down stays down, as it does for a player. */
+	private boolean use(ServerLevel level, CopperGolem golem, BlockPos pos, BlockState state) {
+		return switch (state.getBlock()) {
+			case ButtonBlock button -> {
+				if (!state.getValue(ButtonBlock.POWERED)) button.press(state, level, pos, null);
+				yield true;
+			}
+			case LeverBlock lever -> {
+				lever.pull(state, level, pos, null);
+				yield true;
+			}
+			default -> false;
+		};
 	}
 
 	private boolean place(ServerLevel level, CopperGolem golem, BlockPos pos, BlockState state) {

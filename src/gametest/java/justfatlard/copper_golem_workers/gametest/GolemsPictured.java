@@ -82,7 +82,7 @@ public final class GolemsPictured implements FabricClientGameTest {
 					golem.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack((net.minecraft.world.item.Item) made[2]));
 					if (made[0] != null) {
 						Library.Saved program = new Library.Saved(UUID.randomUUID(), (String) made[0], (DyeColor) made[1],
-							made[0].equals("Cobble mover") ? cobbleMover(ground) : "press nearest #buttons\nwait 600\n");
+							made[0].equals("Cobble mover") ? cobbleMover(ground) : "use nearest #buttons\nwait 600\n");
 						Library.put(player, program);
 						Programs.assign(golem, program, golem.blockPosition());
 					}
