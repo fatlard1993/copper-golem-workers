@@ -85,3 +85,13 @@ cd $I/copper-golem-workers && xvfb-run -a -s "-screen 0 2048x1152x24" ./gradlew 
 
 chest-utils, moredoor and stackz go on the tests' runtime from their built
 jars. With stackz there, the whole-stack test moves 200 at once.
+
+## The icon
+
+```
+python3 generate_icon.py
+```
+
+draws `icon.png` from the vanilla copper golem texture in Loom's cached
+Minecraft jar (the face, its eyes, nose and rod) and this mod's light blue
+rod texture for the knob. Same input, same bytes.

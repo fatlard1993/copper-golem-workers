@@ -13,6 +13,7 @@
 		"issues": "https://github.com/fatlard1993/copper-golem-workers/issues"
 	},
 	"license": "MIT",
+	"icon": "assets/copper-golem-workers-justfatlard/icon.png",
 	"environment": "*",
 	"entrypoints": {
 		"main": [
