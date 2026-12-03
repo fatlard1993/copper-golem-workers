@@ -3,7 +3,9 @@ package justfatlard.copper_golem_workers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
@@ -95,5 +97,26 @@ public final class Hands {
 		held.grow(moved);
 		stack.shrink(moved);
 		return stack;
+	}
+
+	/**
+	 * Throws {@code stack} from {@code thrower}'s hand to land on {@code toward}: an arc worked out from the
+	 * distance, where the drop key's fixed push would fall short of anything past arm's length. Whoever
+	 * threw it waits the usual moment before it can be picked up again, so a golem does not catch its own.
+	 */
+	public static void toss(ServerLevel level, LivingEntity thrower, ItemStack stack, BlockPos toward) {
+		if (stack.isEmpty()) return;
+		Vec3 from = new Vec3(thrower.getX(), thrower.getEyeY() - 0.3, thrower.getZ());
+		Vec3 to = Vec3.atCenterOf(toward).add(0, 0.5, 0);
+		double dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+		double across = Math.sqrt(dx * dx + dz * dz);
+		double ticks = Math.max(8, across * 3);
+		// Items lose about a tenth of their way to drag over a short flight, and fall 0.04 a tick each tick.
+		double reach = 1 / (ticks * 0.9);
+		ItemEntity item = new ItemEntity(level, from.x, from.y, from.z, stack.copy(),
+			dx * reach, (dy + 0.02 * ticks * ticks) / ticks, dz * reach);
+		item.setThrower(thrower);
+		item.setDefaultPickUpDelay();
+		level.addFreshEntity(item);
 	}
 }

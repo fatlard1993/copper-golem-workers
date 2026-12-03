@@ -43,6 +43,10 @@ The owner of a built golem comes from `BlockItemMixin`, which holds the placing
 player for the length of `BlockItem.place`: the pumpkin builds the golem inside
 its own placing, before anything else hears of the player.
 
+`ServerPlayerMixin` takes the drop key while a player is a golem: the whole
+stack is thrown the golem's way and recorded as a `throw` step, instead of the
+one item the key would drop.
+
 `DoorBlockMixin` runs at priority 900, ahead of moredoor's own `setOpen`
 injection, which swings a door for any mob.
 

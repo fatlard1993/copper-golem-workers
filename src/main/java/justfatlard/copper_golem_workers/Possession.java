@@ -59,6 +59,7 @@ import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -70,7 +71,8 @@ import org.jspecify.annotations.Nullable;
  * its eyes, with its reach, holding what it holds, and nothing else. The golem follows them, so
  * everyone else sees the golem at work. Everything they do goes through the golem's own hands: a
  * container gives a whole stack or takes what is held, with no screen; a block in hand is placed the
- * golem's way; left click breaks as a copper pickaxe does. Each is written down as a step, by
+ * golem's way; left click breaks as a copper pickaxe does; the drop key throws the whole stack at what
+ * they look at. Each is written down as a step, by
  * position. Holding sneak, or the minute running out, ends it: the player is put back where they
  * were with everything they had, the golem is given what was recorded, and the screen opens on it.
  *
@@ -255,6 +257,26 @@ public final class Possession {
 	}
 
 	// What the player does, done the golem's way.
+
+	/**
+	 * The drop key while possessing: the golem's whole stack, as a golem always carries one, thrown at the
+	 * block looked at, or at the spot as far off as the golem reaches when nothing is. False when not
+	 * possessing, for the key to do what it always does.
+	 */
+	public static boolean threw(ServerPlayer player) {
+		Live live = LIVE.get(player.getUUID());
+		if (live == null) return false;
+		ItemStack held = player.getMainHandItem();
+		if (held.isEmpty()) return true;
+		double reach = player.blockInteractionRange();
+		BlockPos toward = player.pick(reach, 0F, false) instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+			? hit.getBlockPos()
+			: BlockPos.containing(player.getEyePosition().add(player.getLookAngle().scale(reach)));
+		record(player, live, new Step.Throw(at(toward)));
+		Hands.toss((ServerLevel) player.level(), player, held, toward);
+		player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		return true;
+	}
 
 	private static InteractionResult useBlock(ServerPlayer player, InteractionHand hand, BlockHitResult hit) {
 		if (hand != InteractionHand.MAIN_HAND) return InteractionResult.FAIL;
