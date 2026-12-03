@@ -74,6 +74,12 @@ only unlocked and public things.
   golem holds. Recording is a button on it, Record, not a gesture of its
   own: showing is a way to start writing, so a finished recording opens
   the screen on the program it made.
+- Retargeting a step is pointing, not recording: the place box's button
+  closes the screen and the next block the player clicks, as themselves,
+  fills it. No minute running and no golem's view for one position; where
+  the golem can reach is still checked when it runs. The unsaved edits are
+  held aside meanwhile, and wait for the screen's next opening on that
+  golem if the player clicked from too far to reopen it.
 - Sharing is a notice to one player, the server's shelf for everyone, or one
   line of text out of the game. Not books: the text is the program already,
   and a line with `;` between steps pastes back into the text view, which

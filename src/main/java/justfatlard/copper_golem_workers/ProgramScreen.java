@@ -17,6 +17,11 @@ import justfatlard.pandorical.api.ScreenApi;
 import justfatlard.pandorical.api.ScreenBuilder;
 import justfatlard.pandorical.protocol.ComponentDef;
 import justfatlard.pandorical.protocol.ComponentUpdate;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -43,8 +48,8 @@ public final class ProgramScreen {
 
 	static final String TYPE = Main.MOD_ID + ":program";
 
-	/** Wide enough for "nearest copper_chest" whole in a step's place box, and narrow enough for an 854 by 480 window at GUI scale 2. */
-	private static final int WIDTH = 356;
+	/** Wide enough for "nearest copper_chest" whole in a step's place box beside its point button, and narrow enough for an 854 by 480 window at GUI scale 2. */
+	private static final int WIDTH = 370;
 	private static final int PAD = 6;
 	private static final int ROW = 22;
 	private static final int BUTTON = 18;
@@ -55,6 +60,10 @@ public final class ProgramScreen {
 	private static final int NAME_LENGTH = 24;
 	/** A line in the text view takes a whole program pasted in as one line, steps between {@code ;}. */
 	private static final String PASTE_LENGTH = "8192";
+	/** The width of the button at the end of a place box that points at a block for it. */
+	private static final int POINT = 14;
+	/** How long pointing waits for a click before giving up. */
+	private static final int POINT_TICKS = 60 * 20;
 
 	private static final String INK = "#FF404040";
 	private static final String FAINT = "#FF707070";
@@ -159,10 +168,37 @@ public final class ProgramScreen {
 
 	private static final Map<UUID, Editing> EDITING = new ConcurrentHashMap<>();
 
+	/** A place box waiting for its block to be clicked, with the screen's edits set aside until it reopens. */
+	private record Pointing(Editing editing, UUID program, int line, int field, long until) {}
+
+	private static final Map<UUID, Pointing> POINTING = new ConcurrentHashMap<>();
+
+	/** Edits left after pointing from too far from the golem to reopen on it: picked up when its screen opens next. */
+	private static final Map<UUID, Editing> PARKED = new ConcurrentHashMap<>();
+
 	static void register() {
 		ScreenApi screens = PandoricalApi.screens();
 		screens.onActionFallback(TYPE, ProgramScreen::pressed);
 		screens.onClose(TYPE, player -> EDITING.remove(player.getUUID()));
+		UseBlockCallback.EVENT.register((player, level, hand, hit) ->
+			player instanceof ServerPlayer server && POINTING.containsKey(server.getUUID()) ? pointed(server, hit.getBlockPos()) : InteractionResult.PASS);
+		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) ->
+			player instanceof ServerPlayer server && POINTING.containsKey(server.getUUID()) ? pointed(server, pos) : InteractionResult.PASS);
+		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			for (Map.Entry<UUID, Pointing> entry : POINTING.entrySet()) {
+				ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+				Pointing pointing = entry.getValue();
+				if (player == null) {
+					POINTING.remove(entry.getKey());
+				} else if (player.isShiftKeyDown() && server.overworld().getGameTime() > pointing.until() - POINT_TICKS + 20
+						|| server.overworld().getGameTime() > pointing.until()) {
+					POINTING.remove(entry.getKey());
+					reopen(player, pointing, player.isShiftKeyDown() ? "Kept as it was" : "Pointing ran out: kept as it was");
+				} else if (server.overworld().getGameTime() % 20 == 0) {
+					player.sendOverlayMessage(Component.literal("Click the block for this step. Sneak to keep it as it is."));
+				}
+			}
+		});
 	}
 
 	/** Whether this player's client can show the screen; the command is the way in for the rest. */
@@ -170,9 +206,34 @@ public final class ProgramScreen {
 		return PandoricalApi.isAvailable(player);
 	}
 
-	/** Opens {@code player}'s programs from {@code golem}, theirs, with the one it runs chosen. */
+	/** Opens {@code player}'s programs from {@code golem}, theirs, with the one it runs chosen, or as left when pointing from afar. */
 	public static void open(ServerPlayer player, CopperGolem golem) {
-		EDITING.put(player.getUUID(), new Editing(golem.getUUID(), Programs.idOf(golem)));
+		Editing parked = PARKED.remove(player.getUUID());
+		EDITING.put(player.getUUID(), parked != null && parked.golem.equals(golem.getUUID()) ? parked : new Editing(golem.getUUID(), Programs.idOf(golem)));
+		show(player);
+	}
+
+	/** The block clicked while pointing: its position goes into the place box, and the screen opens again on it. */
+	private static InteractionResult pointed(ServerPlayer player, BlockPos pos) {
+		Pointing pointing = POINTING.remove(player.getUUID());
+		if (pointing == null) return InteractionResult.PASS;
+		Working working = pointing.editing().working.get(pointing.program());
+		if (working != null) working.draft.setField(pointing.line(), pointing.field(), pos.getX() + " " + pos.getY() + " " + pos.getZ());
+		reopen(player, pointing, "Pointed at " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
+		return InteractionResult.SUCCESS;
+	}
+
+	private static void reopen(ServerPlayer player, Pointing pointing, String said) {
+		Editing editing = pointing.editing();
+		editing.selected = pointing.program();
+		editing.said = said;
+		editing.screenId = null;
+		if (golem(player, editing) == null) {
+			PARKED.put(player.getUUID(), editing);
+			player.sendSystemMessage(Component.literal(said + ". Go back to the golem and open its programs to save it."));
+			return;
+		}
+		EDITING.put(player.getUUID(), editing);
 		show(player);
 	}
 
@@ -431,7 +492,7 @@ public final class ProgramScreen {
 				case "take", "put", "pick up" -> {
 					parts.add(input("f:" + i + ":0", x, y + 2, 74, fields.get(0), !readOnly));
 					parts.add(text("join:" + i, x + 78, y + 7, shape.joins().get(0), INK));
-					parts.add(input("f:" + i + ":1", x + 104, y + 2, room - 104, fields.get(1), !readOnly));
+					parts.add(input("f:" + i + ":1", x + 104, y + 2, room - 104 - (readOnly ? 0 : POINT), fields.get(1), !readOnly));
 				}
 				case "walk", "throw", "when", "while" -> {
 					parts.add(text("join:" + i, x, y + 7, shape.joins().get(0), INK));
@@ -440,7 +501,7 @@ public final class ProgramScreen {
 						case "throw" -> 40;
 						default -> 46;
 					};
-					parts.add(input("f:" + i + ":0", x + gap, y + 2, room - gap, fields.get(0), !readOnly));
+					parts.add(input("f:" + i + ":0", x + gap, y + 2, room - gap - (readOnly ? 0 : POINT), fields.get(0), !readOnly));
 				}
 				case "wait" -> {
 					parts.add(input("f:" + i + ":0", x, y + 2, 40, fields.get(0), !readOnly));
@@ -452,7 +513,12 @@ public final class ProgramScreen {
 					parts.add(text("join:" + i, x + 44, y + 7, "times", INK));
 				}
 				case "else", "end" -> {}
-				default -> parts.add(input("f:" + i + ":0", x, y + 2, room, fields.get(0), !readOnly));
+				default -> parts.add(input("f:" + i + ":0", x, y + 2, room - (readOnly || Draft.placeField(shape.verb()) < 0 ? 0 : POINT), fields.get(0), !readOnly));
+			}
+			int place = Draft.placeField(shape.verb());
+			if (place >= 0 && !readOnly) {
+				parts.add(button("point:" + i + ":" + place, x + room - POINT + 1, y + 2, POINT - 1, BUTTON, "◎",
+					"Point at the block: the screen closes, and the next block you click is where this step works. Sneak to keep it as it is"));
 			}
 		}
 		if (!readOnly) controls(parts, i, y);
@@ -674,6 +740,14 @@ public final class ProgramScreen {
 					editing.sharing = false;
 				}
 				show(player);
+			}
+			case "point" -> {
+				if (!editable) return;
+				PandoricalApi.screens().close(player, editing.screenId);
+				EDITING.remove(player.getUUID());
+				POINTING.put(player.getUUID(), new Pointing(editing, current.id, number(parts[1], -1), number(parts[2], -1),
+					player.level().getGameTime() + POINT_TICKS));
+				player.sendOverlayMessage(Component.literal("Click the block for this step. Sneak to keep it as it is."));
 			}
 			case "close" -> {
 				PandoricalApi.screens().close(player, editing.screenId);
