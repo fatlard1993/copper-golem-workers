@@ -2,6 +2,8 @@
 
 A Minecraft Fabric mod. Copper golems that sort properly.
 
+![Four copper golems in front of a wall of chests around a copper chest: one with the plain copper knob on its rod, sorting, and three whose knobs are orange, lime and light blue, each holding what its program carries](screenshots/copper-golem-workers.png)
+
 ## What This Mod Does
 
 The copper golem's sorting is a good idea done blind. It carries an item to the nearest chest it has not tried, opens it, waits, and only then looks inside. It forgets everything after each delivery, never reaches past the ten nearest chests, carries an item with no home forever, and drops anything into the nearest empty chest. Here it does the same job with its eyes open:
@@ -85,6 +87,8 @@ Save a program and every golem of yours running it takes the change.
 
 - **Blocks**: a row a step, with a box for each item and place. Add steps with the verb buttons, and move or remove them with the arrows and the cross.
 - **Text**: a line a step, as written above.
+
+![The program screen open on a program called Cobble mover, in the blocks view: chips for Sort and three programs across the top, then rows for when powered, take cobblestone from the nearest copper chest, put cobblestone into a chest, and wait 20 ticks, over the verb buttons](screenshots/copper-golem-workers-screen.png)
 
 A line that does not make sense is marked red, and the first problem is said underneath. **Save** keeps it once every line is right; **Run this** saves it if need be and gives it to the golem. **Copy**, **Delete** and the colour button do what they say. The screen needs Pandorical on the player's side.
 
