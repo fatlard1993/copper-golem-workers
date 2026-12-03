@@ -128,6 +128,11 @@ public final class Sorting extends TransportItemsBetweenContainers {
 	protected void tick(ServerLevel level, PathfinderMob body, long timestamp) {
 		CopperGolem golem = (CopperGolem) body;
 		long now = level.getGameTime();
+		// While a player is being it, it does nothing of its own.
+		if (Possession.isPossessed(golem)) {
+			if (this.target != null) this.letGo(body);
+			return;
+		}
 		// A golem with a program runs it, and sorts only when a step says to: then only what it holds.
 		Program program = Programs.programOf(golem);
 		if (program != null) {

@@ -11,7 +11,7 @@
 			"A golem works for the player who built it, or who claims it by sneak-using it with an empty hand. It opens a chest or door locked with Chest Utils or More Doors only if its owner may.",
 			"Where it takes from and puts into are block tags a datapack can add to.",
 			"Programs: a golem can take, put, press buttons, flip levers, break blocks as a copper pickaxe does, place blocks, walk, wait and sort, step by step, at exact positions or the nearest block of a kind.",
-			"Type a program with /golem program set.",
+			"Sneak-use your own golem to become it for a minute: what you do is recorded as its program. Or type one with /golem program set.",
 			"A step it cannot do stops the run: it puts back what it carried, goes home and starts over, and /golem program says why."
 		]
 	}

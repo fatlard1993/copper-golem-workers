@@ -19,8 +19,9 @@ import org.jspecify.annotations.Nullable;
  * Who a copper golem works for. Its rights are its owner's: what the owner may open, the golem may.
  *
  * <p>A golem is owned by the player who built it, or claimed by the first player to sneak-use it
- * with an empty hand while nobody owns it. One somebody owns stays theirs. A golem nobody owns is
- * nobody: it opens only what is open to everyone.
+ * with an empty hand while nobody owns it. One somebody owns stays theirs, and its owner doing the
+ * same becomes it ({@link Possession}). A golem nobody owns is nobody: it opens only what is open to
+ * everyone.
  */
 public final class Owners {
 	private Owners() {}
@@ -76,8 +77,11 @@ public final class Owners {
 			player.sendOverlayMessage(Component.translatableWithFallback(
 				"message.copper-golem-workers-justfatlard.claimed", "This copper golem works for you now"));
 		} else if (owner.equals(player.getUUID())) {
-			player.sendOverlayMessage(Component.translatableWithFallback(
-				"message.copper-golem-workers-justfatlard.yours", "This copper golem works for you"));
+			// Its owner, asking again: becomes it, to show it what to do.
+			if (!Possession.start(player, golem)) {
+				player.sendOverlayMessage(Component.translatableWithFallback(
+					"message.copper-golem-workers-justfatlard.busy", "Not now: one of you is busy"));
+			}
 		} else {
 			String name = player.level().getServer().services().nameToIdCache().get(owner)
 				.map(NameAndId::name).orElse("somebody else");

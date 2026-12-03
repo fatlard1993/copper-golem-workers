@@ -58,6 +58,10 @@ An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a 
 
 A step it cannot do stops the run: it puffs smoke, puts back whatever it was carrying, walks home and rests before starting over. Its owner can ask why with `/golem program`, which says which step stopped and what was wrong.
 
+### Showing It
+
+**Sneak and right-click your own golem with an empty hand and you become it** for a minute: its size, its reach, holding only what it holds. Everything you do is written down as a step: open a container to take its first stack or put yours, place, break, press, flip, step on a pressure plate. Hold sneak to finish, and you are back where you stood with everything you had. Your things are kept safe meanwhile, even through a crash.
+
 ### Typing It
 
 `/golem program set <steps>`, looking at your golem, with `;` between steps. `/golem program` shows it, and `/golem program clear` sets it sorting again.
