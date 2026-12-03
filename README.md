@@ -76,10 +76,21 @@ end
 
 | Condition | Holds when |
 |---|---|
+| `<where> is <block>` | that block, or one of a `#tag`, is there: `1 2 3 is air`, `nearest farmland is #crops` |
+| `<where> is grown` | a crop, berry bush or wart there is at its last age |
+| `<where> is full` / `<where> is empty` | a container it may open there is full / empty |
+| `<where> has <item>` / `<where> has <count> <item>` | a container it may open there holds a match, or at least that many all told |
+| `holding <item>` / `holding <count> <item>` | what the golem holds matches, or at least that many; `holding any` is holding anything |
 | `powered <where>` | that block is powered, as a trigger reads it |
-| `holding <item>` | what the golem holds matches; `holding any` is holding anything |
-| `<where> has <item>` | a container it may open there holds a match; with `nearest`, any in range does |
+| `power <where> above <n>` | its redstone strength beats n: a comparator's output, a wire's power, or what a comparator would read off a chest or barrel |
+| `player near` / `<name> near` / `<mob> near` | any player, that player, or a mob by id or `#tag` is within 8 blocks of the golem |
+| `items near <where>` | items lie on the ground there |
+| `day` / `night` / `raining` | the time and the weather |
+| `hurt` | the golem is not at full health |
+| `exposed` / `weathered` / `oxidized` | the golem's copper has weathered that far, or further |
 | `not <condition>` | the condition does not hold |
+
+With `nearest`, a condition about a place holds when any matching block in range answers yes: `nearest chest is full` is any chest in range being full.
 
 A condition whose place cannot be found (no barrel in range, a chunk not loaded) does not hold. A golem whose chunk unloads starts its program from the top when it comes back, a repeat's count with it.
 

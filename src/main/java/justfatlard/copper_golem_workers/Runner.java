@@ -36,6 +36,16 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.block.WeatheringCopper;
+import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jspecify.annotations.Nullable;
@@ -200,22 +210,91 @@ final class Runner {
 	private boolean holds(ServerLevel level, CopperGolem golem, Condition condition) {
 		return switch (condition) {
 			case Condition.Not not -> !this.holds(level, golem, not.inner());
-			case Condition.Holding holding -> this.matches(holding.item(), golem.getMainHandItem());
-			case Condition.Powered powered -> {
-				BlockPos pos = this.find(level, golem, powered.at(), state -> true, null);
-				yield pos != null && poweredAt(level, pos);
-			}
+			case Condition.Holding holding -> this.matches(holding.item(), golem.getMainHandItem())
+				&& golem.getMainHandItem().getCount() >= holding.count();
+			case Condition.Powered powered -> this.findWhere(level, golem, powered.at(), pos -> poweredAt(level, pos)) != null;
+			case Condition.Power power -> this.findWhere(level, golem, power.at(), pos -> signal(level, pos) > power.above()) != null;
 			case Condition.Has has -> this.find(level, golem, has.at(), state -> true, (container, pos) ->
-				Access.mayOpenContainer(level, golem, pos, level.getBlockState(pos), level.getBlockEntity(pos))
-					&& this.contains(container, has.item())) != null;
+				this.mayLook(level, golem, pos) && this.count(container, has.item()) >= has.count()) != null;
+			case Condition.Is is -> {
+				Predicate<BlockState> block = blockMatcher(is.block());
+				yield block != null && this.findWhere(level, golem, is.at(), pos -> block.test(level.getBlockState(pos))) != null;
+			}
+			case Condition.IsState state -> switch (state.state()) {
+				case "grown" -> this.findWhere(level, golem, state.at(), pos -> grown(level.getBlockState(pos))) != null;
+				case "full" -> this.find(level, golem, state.at(), any -> true, (container, pos) -> this.mayLook(level, golem, pos) && full(container)) != null;
+				default -> this.find(level, golem, state.at(), any -> true, (container, pos) -> this.mayLook(level, golem, pos) && container.isEmpty()) != null;
+			};
+			case Condition.ItemsNear items -> this.findWhere(level, golem, items.at(), pos ->
+				!level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1.5), item -> item.isAlive()).isEmpty()) != null;
+			case Condition.Near near -> this.someoneNear(level, golem, near.who());
+			case Condition.Word word -> switch (word.word()) {
+				case "day" -> level.isBrightOutside();
+				case "night" -> level.isDarkOutside();
+				case "raining" -> level.isRaining();
+				case "hurt" -> golem.getHealth() < golem.getMaxHealth();
+				default -> golem.getWeatherState().ordinal() >= WeatheringCopper.WeatherState.valueOf(word.word().toUpperCase(java.util.Locale.ROOT)).ordinal();
+			};
 		};
 	}
 
-	private boolean contains(Container container, ItemMatch item) {
+	/** Looking in a container is opening it, as far as whose it is goes. */
+	private boolean mayLook(ServerLevel level, CopperGolem golem, BlockPos pos) {
+		return Access.mayOpenContainer(level, golem, pos, level.getBlockState(pos), level.getBlockEntity(pos));
+	}
+
+	private int count(Container container, ItemMatch item) {
+		int count = 0;
 		for (int slot = 0; slot < container.getContainerSize(); slot++) {
-			if (this.matches(item, container.getItem(slot))) return true;
+			ItemStack stack = container.getItem(slot);
+			if (this.matches(item, stack)) count += stack.getCount();
+		}
+		return count;
+	}
+
+	private static boolean full(Container container) {
+		for (int slot = 0; slot < container.getContainerSize(); slot++) {
+			ItemStack stack = container.getItem(slot);
+			if (stack.isEmpty() || stack.getCount() < Math.min(stack.getMaxStackSize(), container.getMaxStackSize())) return false;
+		}
+		return true;
+	}
+
+	/** A crop, berry bush, wart or the like at the last of its ages. A block with no age is never grown. */
+	private static boolean grown(BlockState state) {
+		for (Property<?> property : state.getProperties()) {
+			if (property instanceof IntegerProperty age && property.getName().equals("age")) {
+				return state.getValue(age).equals(age.getPossibleValues().stream().max(Integer::compare).orElse(0));
+			}
 		}
 		return false;
+	}
+
+	/** What a comparator puts out, a wire carries, or a comparator would read off the block; else the power reaching it. */
+	private static int signal(ServerLevel level, BlockPos pos) {
+		if (!level.isLoaded(pos)) return 0;
+		BlockState state = level.getBlockState(pos);
+		if (level.getBlockEntity(pos) instanceof ComparatorBlockEntity comparator) return comparator.getOutputSignal();
+		if (state.hasProperty(BlockStateProperties.POWER)) return state.getValue(BlockStateProperties.POWER);
+		if (state.hasAnalogOutputSignal()) return state.getAnalogOutputSignal(level, pos, Direction.UP);
+		return level.getBestNeighborSignal(pos);
+	}
+
+	/** {@code player}: any player; a mob's id or #tag: one of those; anything else: the player by that name. */
+	private boolean someoneNear(ServerLevel level, CopperGolem golem, String who) {
+		AABB around = golem.getBoundingBox().inflate(NEAR);
+		if (who.equals("player")) return !level.getEntitiesOfClass(Player.class, around, player -> !player.isSpectator()).isEmpty();
+		boolean tag = who.startsWith("#");
+		Identifier id = Identifier.tryParse(tag ? who.substring(1) : who.contains(":") ? who : "minecraft:" + who);
+		if (id != null && tag) {
+			TagKey<EntityType<?>> kind = TagKey.create(Registries.ENTITY_TYPE, id);
+			return !level.getEntitiesOfClass(Entity.class, around, entity -> entity != golem && entity.typeHolder().is(kind)).isEmpty();
+		}
+		Optional<EntityType<?>> type = id == null ? Optional.empty() : BuiltInRegistries.ENTITY_TYPE.getOptional(id);
+		if (type.isPresent()) {
+			return !level.getEntitiesOfClass(Entity.class, around, entity -> entity != golem && entity.getType() == type.get()).isEmpty();
+		}
+		return !level.getEntitiesOfClass(Player.class, around, player -> player.getGameProfile().name().equalsIgnoreCase(who)).isEmpty();
 	}
 
 	private void waitFor(CopperGolem golem, int total) {
@@ -473,6 +552,11 @@ final class Runner {
 			TransportItemTarget opened = blockEntity == null ? null : TransportItemTarget.tryCreatePossibleTarget(blockEntity, level);
 			return opened != null && container.test(opened.container(), pos);
 		};
+		return this.findWhere(level, golem, target, fits);
+	}
+
+	/** The block a target names that passes {@code fits}: the one at a position, or the nearest of its kind in range. */
+	private @Nullable BlockPos findWhere(ServerLevel level, CopperGolem golem, Target target, Predicate<BlockPos> fits) {
 		return switch (target) {
 			case Target.At at -> {
 				BlockPos pos = new BlockPos(at.x(), at.y(), at.z());
@@ -553,6 +637,9 @@ final class Runner {
 		};
 		return pos != null && poweredAt(level, pos);
 	}
+
+	/** How far from the golem {@code near} looks, in blocks. */
+	private static final double NEAR = 8;
 
 	private static boolean poweredAt(ServerLevel level, BlockPos pos) {
 		if (!level.isLoaded(pos)) return false;
