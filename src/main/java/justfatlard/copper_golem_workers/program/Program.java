@@ -26,6 +26,8 @@ public record Program(Trigger trigger, List<Step> steps) {
 	public static final int MOST_STEPS = 64;
 	/** A minute, the longest single wait. */
 	public static final int LONGEST_WAIT = 1200;
+	/** The most times a {@code repeat} runs its lines. */
+	public static final int MOST_REPEATS = 1000;
 
 	public Program {
 		steps = List.copyOf(steps);
@@ -53,6 +55,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 
 	public static Parsed parse(String text) {
 		List<Step> steps = new ArrayList<>();
+		List<Integer> stepLines = new ArrayList<>();
 		List<Problem> problems = new ArrayList<>();
 		Trigger trigger = new Trigger.Always();
 		String[] lines = text.split("\\R", -1);
@@ -70,6 +73,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 						trigger = trigger(w);
 					} else {
 						steps.add(step(w));
+						stepLines.add(i + 1);
 					}
 				} catch (IllegalArgumentException e) {
 					problems.add(new Problem(i + 1, e.getMessage()));
@@ -77,15 +81,90 @@ public record Program(Trigger trigger, List<Step> steps) {
 			}
 		}
 		if (steps.size() > MOST_STEPS) problems.add(new Problem(lines.length, "more than " + MOST_STEPS + " steps"));
+		problems.addAll(unmatched(steps, stepLines));
+		problems.sort(java.util.Comparator.comparingInt(Problem::line));
 		return problems.isEmpty() ? new Parsed(new Program(trigger, steps), List.of()) : new Parsed(new Program(List.of()), List.copyOf(problems));
 	}
 
-	/** The canonical text: the trigger first, then one step a line. */
+	/** The canonical text: the trigger first, then one step a line, the lines inside a repeat or an if indented. */
 	public String print() {
 		StringBuilder out = new StringBuilder();
 		if (!(this.trigger instanceof Trigger.Always)) out.append(this.trigger).append('\n');
-		for (Step step : this.steps) out.append(step).append('\n');
+		int depth = 0;
+		for (Step step : this.steps) {
+			if (step instanceof Step.End || step instanceof Step.Else) depth = Math.max(0, depth - 1);
+			out.append("  ".repeat(depth)).append(step).append('\n');
+			if (step instanceof Step.Repeat || step instanceof Step.If || step instanceof Step.Else) depth++;
+		}
 		return out.toString();
+	}
+
+	/**
+	 * Where each control line goes, for a program that parsed: an {@code if} to its {@code else}, or its
+	 * {@code end} without one; an {@code else} to its {@code end}; an {@code end} to what it ends; a
+	 * {@code repeat} to its {@code end}. Every other step, -1.
+	 */
+	public static int[] partners(List<Step> steps) {
+		int[] partner = new int[steps.size()];
+		java.util.Arrays.fill(partner, -1);
+		java.util.ArrayDeque<Integer> open = new java.util.ArrayDeque<>();
+		for (int i = 0; i < steps.size(); i++) {
+			switch (steps.get(i)) {
+				case Step.Repeat repeat -> open.push(i);
+				case Step.If check -> open.push(i);
+				case Step.Else otherwise -> {
+					int opener = open.pop();
+					partner[opener] = i;
+					open.push(i);
+				}
+				case Step.End end -> {
+					int opener = open.pop();
+					partner[i] = opener;
+					partner[opener] = i;
+					// An if with an else ends at the end too: the else is what pointed here.
+					if (steps.get(opener) instanceof Step.Else) {
+						for (int j = opener - 1; j >= 0; j--) {
+							if (partner[j] == opener && steps.get(j) instanceof Step.If) {
+								partner[i] = j;
+								break;
+							}
+						}
+					}
+				}
+				default -> {}
+			}
+		}
+		return partner;
+	}
+
+	/** Every end with nothing to end, else outside an if, and repeat or if never ended. */
+	private static List<Problem> unmatched(List<Step> steps, List<Integer> lines) {
+		List<Problem> problems = new ArrayList<>();
+		java.util.ArrayDeque<Integer> open = new java.util.ArrayDeque<>();
+		for (int i = 0; i < steps.size(); i++) {
+			switch (steps.get(i)) {
+				case Step.Repeat repeat -> open.push(i);
+				case Step.If check -> open.push(i);
+				case Step.Else otherwise -> {
+					if (open.isEmpty() || !(steps.get(open.peek()) instanceof Step.If)) {
+						problems.add(new Problem(lines.get(i), "else belongs inside an if, once"));
+					} else {
+						open.pop();
+						open.push(i);
+					}
+				}
+				case Step.End end -> {
+					if (open.isEmpty()) problems.add(new Problem(lines.get(i), "end with no repeat or if to end"));
+					else open.pop();
+				}
+				default -> {}
+			}
+		}
+		for (int opener : open) {
+			String what = steps.get(opener) instanceof Step.Repeat ? "repeat" : "if";
+			problems.add(new Problem(lines.get(opener), what + " with no end"));
+		}
+		return problems;
 	}
 
 	private static Step step(String[] w) {
@@ -122,7 +201,22 @@ public record Program(Trigger trigger, List<Step> steps) {
 				if (w.length != 1) throw new IllegalArgumentException("sort takes nothing after it");
 				yield new Step.Sort();
 			}
-			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, throw, use, break, place, walk, wait, sort, or when/while powered");
+			case "repeat" -> {
+				if (w.length != 2) throw new IllegalArgumentException("repeat <times>");
+				int times = number(w[1]);
+				if (times < 1 || times > MOST_REPEATS) throw new IllegalArgumentException("repeat 1 to " + MOST_REPEATS + " times");
+				yield new Step.Repeat(times);
+			}
+			case "if" -> new Step.If(condition(java.util.Arrays.copyOfRange(w, 1, w.length)));
+			case "else" -> {
+				if (w.length != 1) throw new IllegalArgumentException("else takes nothing after it");
+				yield new Step.Else();
+			}
+			case "end" -> {
+				if (w.length != 1) throw new IllegalArgumentException("end takes nothing after it");
+				yield new Step.End();
+			}
+			default -> throw new IllegalArgumentException("'" + w[0] + "' is not a step: take, put, throw, use, break, place, walk, wait, sort, repeat, if, else, end, or when/while powered");
 		};
 	}
 
@@ -131,6 +225,26 @@ public record Program(Trigger trigger, List<Step> steps) {
 		if (w.length < 2 || !w[1].equals("powered")) throw new IllegalArgumentException(usage);
 		Target at = target(w, 2);
 		return w[0].equals("when") ? new Trigger.WhenPowered(at) : new Trigger.WhilePowered(at);
+	}
+
+	private static final String CONDITIONS = "if powered <where>, if holding <item>, or if <where> has <item>, each with not if wanted";
+
+	private static Condition condition(String[] w) {
+		if (w.length == 0) throw new IllegalArgumentException(CONDITIONS);
+		if (w[0].equals("not")) {
+			if (w.length > 1 && w[1].equals("not")) throw new IllegalArgumentException("one not is enough");
+			return new Condition.Not(condition(java.util.Arrays.copyOfRange(w, 1, w.length)));
+		}
+		if (w[0].equals("powered")) return new Condition.Powered(target(w, 1));
+		if (w[0].equals("holding")) {
+			if (w.length != 2) throw new IllegalArgumentException("if holding <item>");
+			return new Condition.Holding(ItemMatch.parse(w[1]));
+		}
+		int has = java.util.Arrays.asList(w).indexOf("has");
+		if (has > 0 && has == w.length - 2) {
+			return new Condition.Has(target(java.util.Arrays.copyOfRange(w, 0, has), 0), ItemMatch.parse(w[has + 1]));
+		}
+		throw new IllegalArgumentException(CONDITIONS);
 	}
 
 	private static Target target(String[] w, int at) {

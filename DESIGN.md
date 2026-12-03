@@ -79,6 +79,12 @@ only unlocked and public things.
 - Typing redraws nothing but the red marks and the problem line, so the box
   being typed in keeps the keyboard. Save refuses a program that does not
   parse: a golem never runs half of what was being typed.
+- Repeats and choices are lines too: `repeat N`, `if <condition>`, `else`
+  and `end`, in the same flat list as the steps, each opener matched to its
+  end as the program is read. Kept flat rather than nested so that a line is
+  a row in the blocks view and a row in the text, and nesting is indentation.
+  Conditions are asked on the spot (powered, holding, a container has), never
+  walked to. Not `while`: that word is the trigger's.
 - Programs belong to players, not golems: a library on the player, up to
   16 of their own (a server setting, 1 to 32), any of them given to any
   golem they own. Sort is built in and first: readable and copyable,

@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 import justfatlard.copper_golem_workers.program.BlockMatch;
+import justfatlard.copper_golem_workers.program.Condition;
 import justfatlard.copper_golem_workers.program.ItemMatch;
 import justfatlard.copper_golem_workers.program.Program;
 import justfatlard.copper_golem_workers.program.Step;
@@ -69,6 +70,10 @@ final class Runner {
 
 	private @Nullable Program running;
 	private int index;
+	/** The running program's control lines and where each goes ({@link Program#partners}). */
+	private int[] partners = new int[0];
+	/** How many more times each repeat runs its lines, by the repeat's index; set afresh each time it is reached. */
+	private final java.util.Map<Integer, Integer> repeats = new java.util.HashMap<>();
 	private Phase phase = Phase.FIND;
 	private @Nullable BlockPos at;
 	private int ticks;
@@ -122,6 +127,7 @@ final class Runner {
 		if (program != this.running) {
 			this.stop(golem);
 			this.running = program;
+			this.partners = Program.partners(program.steps());
 			this.index = 0;
 			this.started = false;
 			this.wasPowered = null;
@@ -171,7 +177,45 @@ final class Runner {
 			case Step.Throw toss -> this.atBlock(level, golem, toss.toward(), this::toss);
 			case Step.Walk walk -> this.walk(level, golem, walk.to());
 			case Step.Break smash -> this.breaking(level, golem, smash.at());
+			case Step.Repeat repeat -> {
+				this.repeats.put(this.index, repeat.times());
+				this.next();
+			}
+			case Step.If check -> {
+				// Not holding: on past the else, or past the end with none.
+				if (this.holds(level, golem, check.condition())) this.next();
+				else this.jump(this.partners[this.index] + 1);
+			}
+			// Reached at the end of an if's lines that ran: past its end.
+			case Step.Else otherwise -> this.jump(this.partners[this.index] + 1);
+			case Step.End end -> {
+				int opener = this.partners[this.index];
+				int left = program.steps().get(opener) instanceof Step.Repeat ? this.repeats.merge(opener, -1, Integer::sum) : 0;
+				if (left > 0) this.jump(opener + 1);
+				else this.next();
+			}
 		}
+	}
+
+	private boolean holds(ServerLevel level, CopperGolem golem, Condition condition) {
+		return switch (condition) {
+			case Condition.Not not -> !this.holds(level, golem, not.inner());
+			case Condition.Holding holding -> this.matches(holding.item(), golem.getMainHandItem());
+			case Condition.Powered powered -> {
+				BlockPos pos = this.find(level, golem, powered.at(), state -> true, null);
+				yield pos != null && poweredAt(level, pos);
+			}
+			case Condition.Has has -> this.find(level, golem, has.at(), state -> true, (container, pos) ->
+				Access.mayOpenContainer(level, golem, pos, level.getBlockState(pos), level.getBlockEntity(pos))
+					&& this.contains(container, has.item())) != null;
+		};
+	}
+
+	private boolean contains(Container container, ItemMatch item) {
+		for (int slot = 0; slot < container.getContainerSize(); slot++) {
+			if (this.matches(item, container.getItem(slot))) return true;
+		}
+		return false;
 	}
 
 	private void waitFor(CopperGolem golem, int total) {
@@ -507,7 +551,11 @@ final class Runner {
 				yield this.triggerAt;
 			}
 		};
-		if (pos == null || !level.isLoaded(pos)) return false;
+		return pos != null && poweredAt(level, pos);
+	}
+
+	private static boolean poweredAt(ServerLevel level, BlockPos pos) {
+		if (!level.isLoaded(pos)) return false;
 		BlockState state = level.getBlockState(pos);
 		if (state.hasProperty(BlockStateProperties.POWERED)) return state.getValue(BlockStateProperties.POWERED);
 		if (state.hasProperty(BlockStateProperties.POWER)) return state.getValue(BlockStateProperties.POWER) > 0;
@@ -515,10 +563,14 @@ final class Runner {
 	}
 
 	private void next() {
+		this.jump(this.index + 1);
+	}
+
+	private void jump(int to) {
 		this.phase = Phase.FIND;
 		this.at = null;
 		this.ticks = 0;
-		this.index++;
+		this.index = to;
 	}
 
 	/** Abandons the run, saying why and at which step, for {@code /golem program} to tell its owner. */

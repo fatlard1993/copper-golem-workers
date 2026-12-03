@@ -59,6 +59,32 @@ sort
 
 An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. For taking and putting, nearest means the nearest container that can do it. Bare names are Minecraft's.
 
+### Repeats and Choices
+
+```
+repeat 3
+  take cobblestone from nearest chest
+  if nearest barrel has cobblestone
+    put any into nearest barrel
+  else
+    throw toward 4 64 7
+  end
+end
+```
+
+`repeat <times>` runs the lines down to its `end` that many times, up to 1000, then goes on. `if <condition>` runs the lines down to its `else` or `end` only when the condition holds, and the lines after the `else` when it does not. They nest. The condition is asked there and then, without walking anywhere:
+
+| Condition | Holds when |
+|---|---|
+| `powered <where>` | that block is powered, as a trigger reads it |
+| `holding <item>` | what the golem holds matches; `holding any` is holding anything |
+| `<where> has <item>` | a container it may open there holds a match; with `nearest`, any in range does |
+| `not <condition>` | the condition does not hold |
+
+A condition whose place cannot be found (no barrel in range, a chunk not loaded) does not hold. A golem whose chunk unloads starts its program from the top when it comes back, a repeat's count with it.
+
+In the blocks view, `repeat` and `if` come with their `end`, and the steps you add after them go inside, where a copper line marks the spot; the `end` button then closes the block, and steps go after it. The lines inside sit indented.
+
 ### When It Runs
 
 A program runs over and over unless a line says when:

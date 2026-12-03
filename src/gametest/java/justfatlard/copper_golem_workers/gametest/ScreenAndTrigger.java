@@ -5,6 +5,7 @@ import java.util.Map;
 import justfatlard.copper_golem_workers.Library;
 import justfatlard.copper_golem_workers.Owners;
 import justfatlard.copper_golem_workers.ProgramScreen;
+import justfatlard.copper_golem_workers.program.Program;
 import justfatlard.copper_golem_workers.Programs;
 import justfatlard.copper_golem_workers.Rods;
 import justfatlard.pandorical.api.PandoricalApi;
@@ -150,6 +151,19 @@ public final class ScreenAndTrigger implements FabricClientGameTest {
 			check(Kit.ask(session, server -> Programs.idOf(golem)).equals(Library.SORT_ID), "deleting its program did not set the golem sorting");
 			check(Kit.ask(session, server -> Rods.colourOf(golem)) == null, "a sorting golem still wears its deleted program's colour");
 			check(Kit.ask(session, server -> Library.own(session.player()).size()) == 1, "deleting did not leave just the copy of Sort");
+
+			// Built from the palette alone: a repeat or an if takes the steps after it inside, and end closes it.
+			Kit.ask(session, server -> {
+				ProgramScreen.open(session.player(), golem);
+				return null;
+			});
+			press(session, "new", Map.of());
+			for (String verb : new String[] {"repeat", "take", "if", "sort", "end", "wait", "end", "sort"}) press(session, "add:" + verb, Map.of());
+			press(session, "save", Map.of());
+			press(session, "close", Map.of());
+			String nested = Kit.ask(session, server -> Library.own(session.player()).getLast().text());
+			String wanted = "repeat 2\n  take any from nearest chest\n  if holding any\n    sort\n  end\n  wait 20\nend\nsort\n";
+			check(Program.parse(nested).program().print().equals(wanted), "steps added from the palette went\n" + nested + "not\n" + wanted);
 			Kit.said("written on the screen; the lever set it off, once, " + ran + " ticks to the put");
 		});
 		Kit.passed("ScreenAndTrigger");
