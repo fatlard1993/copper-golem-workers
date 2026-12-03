@@ -19,7 +19,7 @@ public final class Draft {
 	public record Shape(String verb, List<String> joins, List<String> fields) {}
 
 	/** Every verb, in the order the blocks view offers them. */
-	public static final List<String> VERBS = List.of("take", "put", "press", "flip", "break", "place", "walk", "wait", "sort", "when", "while");
+	public static final List<String> VERBS = List.of("take", "put", "throw", "press", "flip", "break", "place", "walk", "wait", "sort", "when", "while");
 
 	private final List<String> lines;
 
@@ -99,6 +99,7 @@ public final class Draft {
 			case "put" -> split(verb, "into", rest);
 			case "press", "flip", "break", "place", "wait" -> new Shape(verb, List.of(), List.of(String.join(" ", rest)));
 			case "walk" -> new Shape(verb, List.of("to"), List.of(after("to", rest)));
+			case "throw" -> new Shape(verb, List.of("toward"), List.of(after("toward", rest)));
 			case "when", "while" -> new Shape(verb, List.of("powered"), List.of(after("powered", rest)));
 			case "sort" -> new Shape(verb, List.of(), List.of());
 			default -> null;
@@ -113,6 +114,7 @@ public final class Draft {
 			case "press" -> "press nearest #buttons";
 			case "flip" -> "flip nearest lever";
 			case "walk" -> "walk to " + here;
+			case "throw" -> "throw toward " + here;
 			case "wait" -> "wait 20";
 			case "sort" -> "sort";
 			case "when", "while" -> verb + " powered " + here;

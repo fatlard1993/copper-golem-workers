@@ -54,6 +54,14 @@ public sealed interface Step {
 		}
 	}
 
+	/** Throw the whole stack it holds toward a block, as a player throws with the drop key. */
+	record Throw(Target toward) implements Step {
+		@Override
+		public String toString() {
+			return "throw toward " + this.toward;
+		}
+	}
+
 	/** Walk to a block, to stand on a pressure plate or simply to be somewhere. */
 	record Walk(Target to) implements Step {
 		@Override

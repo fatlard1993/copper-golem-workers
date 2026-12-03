@@ -51,7 +51,7 @@ only unlocked and public things.
   it for a short time: its eyes, reach, speed and one stack in hand.
   What you do is recorded as intent, not motion: steps the golem pathfinds
   between on replay.
-- **Steps**: walk to, take, put, press, flip, step on, break (as a copper
+- **Steps**: walk to, take, put, throw toward (the drop key, aimed: the arc lands where it says), press, flip, step on, break (as a copper
   pickaxe breaks, at its tier and speed), place, wait, and built-ins such as
   sort.
 - **Targets**: an exact position, or the nearest block matching a block id or

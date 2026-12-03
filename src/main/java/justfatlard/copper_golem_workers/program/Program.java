@@ -104,6 +104,10 @@ public record Program(Trigger trigger, List<Step> steps) {
 			case "flip" -> new Step.Flip(target(w, 1));
 			case "break" -> new Step.Break(target(w, 1));
 			case "place" -> new Step.Place(target(w, 1));
+			case "throw" -> {
+				if (w.length < 2 || !w[1].equals("toward")) throw new IllegalArgumentException("throw toward <where>");
+				yield new Step.Throw(target(w, 2));
+			}
 			case "walk" -> {
 				if (w.length < 2 || !w[1].equals("to")) throw new IllegalArgumentException("walk to <where>");
 				yield new Step.Walk(target(w, 2));

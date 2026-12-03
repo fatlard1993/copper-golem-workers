@@ -62,7 +62,7 @@ public final class ProgramScreen {
 
 	/** The colour down the edge of a step, by what kind of thing it does. */
 	private static final Map<String, String> ACCENT = Map.ofEntries(
-		Map.entry("take", "#4A90D9"), Map.entry("put", "#4A90D9"), Map.entry("sort", "#4A90D9"),
+		Map.entry("take", "#4A90D9"), Map.entry("put", "#4A90D9"), Map.entry("sort", "#4A90D9"), Map.entry("throw", "#4A90D9"),
 		Map.entry("press", "#D94A4A"), Map.entry("flip", "#D94A4A"),
 		Map.entry("break", "#B07A3A"), Map.entry("place", "#B07A3A"),
 		Map.entry("walk", "#5AAA5A"), Map.entry("wait", "#8A8A8A"),
@@ -70,7 +70,7 @@ public final class ProgramScreen {
 
 	/** A verb's own words, a darker shade of its accent: the accent itself is too light to read on the panel. */
 	private static final Map<String, String> INKS = Map.ofEntries(
-		Map.entry("take", "#FF2A5FA0"), Map.entry("put", "#FF2A5FA0"), Map.entry("sort", "#FF2A5FA0"),
+		Map.entry("take", "#FF2A5FA0"), Map.entry("put", "#FF2A5FA0"), Map.entry("sort", "#FF2A5FA0"), Map.entry("throw", "#FF2A5FA0"),
 		Map.entry("press", "#FFA02828"), Map.entry("flip", "#FFA02828"),
 		Map.entry("break", "#FF7A5020"), Map.entry("place", "#FF7A5020"),
 		Map.entry("walk", "#FF2F7A2F"), Map.entry("wait", "#FF555555"),
@@ -310,9 +310,13 @@ public final class ProgramScreen {
 					parts.add(text("join:" + i, x + 78, y + 7, shape.joins().get(0), INK));
 					parts.add(input("f:" + i + ":1", x + 104, y + 2, room - 104, fields.get(1), !readOnly));
 				}
-				case "walk", "when", "while" -> {
+				case "walk", "throw", "when", "while" -> {
 					parts.add(text("join:" + i, x, y + 7, shape.joins().get(0), INK));
-					int gap = shape.verb().equals("walk") ? 16 : 46;
+					int gap = switch (shape.verb()) {
+						case "walk" -> 16;
+						case "throw" -> 40;
+						default -> 46;
+					};
 					parts.add(input("f:" + i + ":0", x + gap, y + 2, room - gap, fields.get(0), !readOnly));
 				}
 				case "wait" -> {

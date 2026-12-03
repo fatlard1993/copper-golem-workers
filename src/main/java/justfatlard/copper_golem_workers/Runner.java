@@ -169,6 +169,7 @@ final class Runner {
 			case Step.Press press -> this.atBlock(level, golem, press.at(), this::press);
 			case Step.Flip flip -> this.atBlock(level, golem, flip.at(), this::flip);
 			case Step.Place place -> this.atBlock(level, golem, place.at(), this::place);
+			case Step.Throw toss -> this.atBlock(level, golem, toss.toward(), this::toss);
 			case Step.Walk walk -> this.walk(level, golem, walk.to());
 			case Step.Break smash -> this.breaking(level, golem, smash.at());
 		}
@@ -212,6 +213,13 @@ final class Runner {
 
 	private boolean place(ServerLevel level, CopperGolem golem, BlockPos pos, BlockState state) {
 		return Tool.place(level, golem.getMainHandItem(), pos, golem.getBoundingBox());
+	}
+
+	/** An empty hand throws nothing and is done, as the drop key with nothing held does nothing. */
+	private boolean toss(ServerLevel level, CopperGolem golem, BlockPos pos, BlockState state) {
+		Hands.toss(level, golem, golem.getMainHandItem(), pos);
+		golem.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+		return true;
 	}
 
 	// Breaking, over as many ticks as a copper pickaxe takes.
