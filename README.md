@@ -51,8 +51,9 @@ sort
 | `put <item> into <where>` | Puts what it holds into a container |
 | `pick up <item> near <where>` | Walks to items lying on the ground around a place and picks them up, as many as its hand holds. Ones just dropped, wool a moment off a sheep, it waits beside until they may be picked up. With none there, it goes straight on |
 | `throw toward <where>` | Throws the whole stack it holds to land there: into a hopper, onto a farm, at your feet |
-| `use <where>` | Uses a block as your hand would: presses a button, flips a lever. Programs that say `press` or `flip` still read |
-| `break <where>` | Breaks a block as a copper pickaxe does: as slowly, and with drops only where a copper pickaxe gets them. What drops lands in its hand |
+| `use <where>` | Uses a block as your hand would: presses a button, flips a lever. Holding a tool, uses it on it: a hoe tills, an axe strips, bone meal grows. Programs that say `press` or `flip` still read |
+| `use on nearest <mob>` | Walks to the nearest of a kind (an id like `sheep`, or a `#tag`) what it holds would do something to, and uses it on it: shears on a sheep, a bucket on a cow. With none near, every sheep shorn, it goes straight on |
+| `break <where>` | Breaks a block as a copper pickaxe does: as slowly, and with drops only where a copper pickaxe gets them. Holding a tool that is better at the block, an axe on a log, it uses that, and wears it; one worn out is gone, as yours would be. What drops lands in its hand, or beside the block when its hand holds something else |
 | `place <where>` | Places the block it holds |
 | `place on <where>` | Places the block it holds on top of a block, where there is room: `place on nearest grass_block` plants a sapling on the nearest grass with nothing above it |
 | `walk to <where>` | Walks there, onto a pressure plate or just to be there |
@@ -78,7 +79,17 @@ end
 
 (A tree turns the grass under it to dirt, and `#dirt` takes either.)
 
-A golem reaches three blocks up from where it stands, and cuts one log at a time: a taller trunk keeps its top. Build its farm for its reach, with somewhere to stand higher beside each trunk or trees kept short.
+Taking an axe first cuts far faster; the logs then drop beside the trunk, to pick up once the axe is put back. A golem reaches three blocks up from where it stands, and cuts one log at a time: a taller trunk keeps its top. Build its farm for its reach, with somewhere to stand higher beside each trunk or trees kept short.
+
+A sheep shearer:
+
+```
+take shears from nearest chest
+use on nearest sheep
+put shears into nearest chest
+pick up #wool near nearest grass_block
+put any into nearest barrel
+```
 
 ### Repeats and Choices
 
@@ -132,7 +143,7 @@ A step it cannot do stops the run: it puffs smoke, puts back whatever it was car
 
 ### Showing It
 
-**Press Record in your golem's programs and you become it** for a minute: its size, its reach, holding only what it holds. Everything you do is written down as a step: open a container to take its first stack or put yours, throw what you hold with the drop key, place, break, use a button or lever, step on a pressure plate. Hold sneak to finish, and you are back where you stood with everything you had, looking at what you showed it: a new program, its steps ready to change, run or build on. Your things are kept safe meanwhile, even through a crash.
+**Press Record in your golem's programs and you become it** for a minute: its size, its reach, holding only what it holds. Everything you do is written down as a step: open a container to take its first stack or put yours, throw what you hold with the drop key, place, break, use a button or lever, step on a pressure plate. `use on` is written in by hand. Hold sneak to finish, and you are back where you stood with everything you had, looking at what you showed it: a new program, its steps ready to change, run or build on. Your things are kept safe meanwhile, even through a crash.
 
 On a client without the program screen, sneaking and right-clicking your own golem with an empty hand becomes it straight away, and what you showed it comes back in chat.
 

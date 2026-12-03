@@ -353,14 +353,14 @@ public final class Possession {
 			live.breaking = null;
 			return;
 		}
-		live.broken += Tool.progressPerTick(level, pos, state);
+		live.broken += Tool.progressPerTick(level, pos, state, player.getMainHandItem());
 		if (live.broken < 1F) {
 			level.destroyBlockProgress(player.getId(), pos, (int) (live.broken * 10F));
 			return;
 		}
 		level.destroyBlockProgress(player.getId(), pos, -1);
 		int hand = player.getInventory().getSelectedSlot();
-		for (ItemStack drop : Tool.breakBlock(level, pos, live.golem)) {
+		for (ItemStack drop : Tool.breakBlock(level, pos, live.golem, player.getMainHandItem(), player)) {
 			ItemStack held = player.getInventory().getItem(hand);
 			if (held.isEmpty()) {
 				player.getInventory().setItem(hand, drop);

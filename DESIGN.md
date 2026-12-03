@@ -74,6 +74,14 @@ only unlocked and public things.
   golem holds. Recording is a button on it, Record, not a gesture of its
   own: showing is a way to start writing, so a finished recording opens
   the screen on the program it made.
+- A tool is what the golem holds, taken and put like anything else: no
+  tool hand or equip step. `break` cuts with it where it beats the copper
+  pickaxe, faster or getting drops, and only then wears it; the drops land
+  beside the block when the hand is full of something else. `use` and
+  `use on` use what it holds through a stand-in player at the golem
+  (Fabric's FakePlayer), since vanilla items and mobs answer only players:
+  what comes back goes back in its hand, worn, used up or changed (a bucket
+  of milk).
 - Retargeting a step is pointing, not recording: the place box's button
   closes the screen and the next block the player clicks, as themselves,
   fills it. No minute running and no golem's view for one position; where
