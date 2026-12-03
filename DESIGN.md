@@ -74,6 +74,12 @@ only unlocked and public things.
   golem holds. Recording is a button on it, Record, not a gesture of its
   own: showing is a way to start writing, so a finished recording opens
   the screen on the program it made.
+- Sharing is a notice to one player, the server's shelf for everyone, or one
+  line of text out of the game. Not books: the text is the program already,
+  and a line with `;` between steps pastes back into the text view, which
+  turns it into lines, and into `/golem program set`. The shelf is kept with
+  the world, read-only to all but who shared it and operators, and running
+  from it gives the golem its own copy, as running any program does.
 - Redstone is the trigger language (observers, comparators, daylight
   sensors). Rather than the home block only, a trigger is a line of the
   program, `when powered <where>` (a run a pulse) or `while powered <where>`

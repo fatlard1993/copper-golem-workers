@@ -151,11 +151,23 @@ Save a program and every golem of yours running it takes the change.
 
 ![The program screen open on a program called Cobble mover, in the blocks view: chips for Sort and three programs across the top, then rows for when powered, take cobblestone from the nearest copper chest, put cobblestone into a chest, and wait 20 ticks, over the verb buttons](screenshots/copper-golem-workers-screen.png)
 
-A line that does not make sense is marked red, and the first problem is said underneath. **Save** keeps it once every line is right; **Run this** saves it if need be and gives it to the golem. **Copy**, **Delete** and the colour button do what they say. The screen needs Pandorical on the player's side.
+A line that does not make sense is marked red, and the first problem is said underneath. **Save** keeps it once every line is right; **Run this** saves it if need be and gives it to the golem. **Copy**, **Delete** and the colour button do what they say; **Share** is below. The screen needs Pandorical on the player's side.
 
 Without it, `/golem program set <steps>`, looking at your golem, with `;` between steps, keeps a new program and gives it to the golem. `/golem program` shows what it runs, and `/golem program clear` sets it sorting again. A recording is kept as a new program too. `/golem programs` lists yours, `/golem program use <name>` gives one (Sort included) to the golem you look at, and `/golem program delete <name>` deletes one.
 
 Steps are written down by exact position; change one to `nearest` to make it find its own.
+
+### Sharing Them
+
+**Share**, on the screen, offers three ways:
+
+- **A player's name** offers them a copy, in their notices (in chat on a client without the screen), to keep or turn down.
+- **Server** puts a saved program on the server for everyone. The **≡** chip shows what is there: anyone can pick one, read it, run it on their golem or copy it to their own, whenever they like, whether or not the one who shared it is on. Only they, or an operator, take it off again, with **Remove**.
+- **As text** puts the program in chat on one line, steps between `;`, with a **[copy]** to click: paste it outside the game to keep or pass on. Pasted back into a line of the text view, it comes in as its steps; it works in `/golem program set` too. `/golem program` and `/golem programs` have a [copy] beside each program as well.
+
+Without the screen: `/golem share <player> <name>` offers one of yours to a player, `/golem share server <name>` puts it on the server, and `/golem shelf` lists what is there. `/golem shelf use <name>` gives one to the golem you look at, `/golem shelf copy <name>` keeps a copy among yours, and `/golem shelf remove <name>` takes yours off.
+
+A program written by exact position works where those blocks are; one that says `nearest` works anywhere.
 
 ## Installing
 

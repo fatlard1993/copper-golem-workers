@@ -32,7 +32,8 @@ every stack and container its own limit, which is all stackz changes.
 | `Hands`, `Tool` | what a golem's body can reach and see; breaking and placing as a copper pickaxe and a hand |
 | `Possession` | becoming the golem to record a program |
 | `ProgramScreen` | the Pandorical screen: the library's chips, blocks view and text view |
-| `GolemCommand` | `/golem program` (show, set, edit, use, delete, clear) and `/golem programs` |
+| `GolemCommand` | `/golem program` (show, set, edit, use, delete, clear, keep), `/golem programs`, `/golem share` and `/golem shelf` |
+| `Sharing`, `Shelf` | offering a program to a player as a notice, the one-line text form; the server's shelf of shared programs, kept on the overworld |
 
 `CopperGolemAiMixin` swaps the sorter in where the golem's brain is built,
 handing `Sorting` vanilla's animation callbacks unchanged. `Sorting` extends
