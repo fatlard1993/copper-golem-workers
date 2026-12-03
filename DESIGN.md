@@ -1,0 +1,68 @@
+# Design
+
+Where this mod is going, decided before it was built. What is built is in
+DEVELOPMENT.md; this is the plan the building follows.
+
+## What a copper golem is here
+
+A worker that does things with its hands, slowly and visibly, on its owner's
+behalf. Moving items between containers, pressing buttons, flipping levers,
+breaking and placing blocks. Nothing it does is anything its body could not.
+
+## Stage 1: the sorter, fixed
+
+Vanilla's sorting (`TransportItemsBetweenContainers`) searches blind: it opens
+the nearest chest it has not tried, waits three seconds, and only then looks.
+It forgets everything after each delivery, can never reach past the ten nearest
+chests, jams for good on an item with no home, and drops anything into the
+nearest empty chest. Replaced, keeping its animations and sounds:
+
+- **A ledger.** What the golem saw in each chest, kept with the golem and
+  saved. A held item goes straight to its known home. Seen too long ago counts
+  as not seen.
+- **Choosing**: a chest it knows holds the item, then a chest it has not
+  looked in, then the chest whose items are most like it (same family: a shared
+  narrow tag or the same block in another variant; then same creative-menu
+  category), then an empty chest, which starts a new category.
+- **Homeless items go back.** With nowhere to go, the stack is returned to a
+  copper chest and skipped there for a while, so the next stack gets sorted.
+- **Whole stacks.** It takes a whole slot and asks every stack and container
+  its own limit, so stackz's stacks move whole.
+- **Blocks by tag.** Where it takes from and puts to are block tags
+  (`copper-golem-workers-justfatlard:sources`, `:destinations`), vanilla's
+  blocks by default, extendable by datapack.
+
+## Ownership and permissions
+
+A golem works with its **owner's** rights: never the rights of whoever wrote
+the program it runs, since programs are copied. No operator bypass. Checked as
+each action runs, not when it was recorded. An unowned golem is nobody: it uses
+only unlocked and public things.
+
+- Owner: the player who built it (placed the pumpkin), or who claimed an
+  unowned one by sneak-using it with an empty hand.
+- chest-utils locks, moredoor door locks: an owner's golem opens what its owner
+  may open. Kragle: a golem breaks a glued block only if its owner glued it.
+
+## Stage 2: programs
+
+- **Recording by possession.** Sneak-use your own golem with an empty hand and
+  become it for a short time: its eyes, reach, speed and one stack in hand.
+  What you do is recorded as intent, not motion: steps the golem pathfinds
+  between on replay.
+- **Steps**: walk to, take, put, press, flip, step on, break (as a copper
+  pickaxe breaks, at its tier and speed), place, wait, and built-ins such as
+  sort.
+- **Targets**: an exact position, or the nearest block matching a block id or
+  tag. Every block match anywhere takes an id or a tag.
+- **Generalized when recorded**: "took 16 cobblestone from slot 3" is "take
+  cobblestone".
+- **Failure**: a step that cannot be done abandons the run; the golem goes
+  home and shows it. Tried again on the next trigger. It never improvises.
+
+## Stage 3: the screen and triggers
+
+- A Pandorical screen with two views of one program: blocks, and free text.
+  The text is what is saved, so the two round-trip exactly.
+- A program runs when the golem's home block is powered: redstone is the
+  trigger language (observers, comparators, daylight sensors).

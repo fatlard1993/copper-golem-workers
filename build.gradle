@@ -1,0 +1,118 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version '1.17.17'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = project.mod_id
+}
+
+repositories {
+}
+
+loom {
+}
+
+// Smoke and full gametests, configured once for the whole suite in Pandorical.
+apply from: file("../pandorical/gametest.gradle")
+
+// A sibling mod's jar, by the version its own gradle.properties declares rather than one written
+// down here: a pinned name kept compiling green against the jar an old build left behind. Null when
+// that mod is not checked out beside this one. One that is checked out but not built stops the build
+// if this one compiles against it, and is left out if only the tests run it.
+//
+// Each is called with its gradle.properties path written out in full: the suite's release script
+// finds which siblings to clone and build by searching this file for those paths.
+def siblingJar = { String path, boolean compiledAgainst ->
+	def properties = file(path)
+	if (!properties.exists()) return null
+	def name = properties.parentFile.name
+	def props = new Properties()
+	properties.withInputStream { props.load(it) }
+	def jarName = props.getProperty("mod_id") ?: props.getProperty("archives_base_name")
+	def version = props.getProperty("mod_version")
+	// moredoor names its jar after its folder in build.gradle, not after either property.
+	def jar = [jarName, name].collect { file("../${name}/build/libs/${it}-${version}.jar") }
+		.find { it.exists() } ?: file("../${name}/build/libs/${jarName}-${version}.jar")
+	if (!jar.exists()) {
+		if (!compiledAgainst) return null
+		throw new GradleException("${name} ${version} is not built. Run `mc-build ${name}`" +
+			" (or ./gradlew build in ../${name}) first.")
+	}
+	return jar
+}
+
+dependencies {
+	// Optional: a golem keeps to its owner's chest and door locks where these are installed.
+	// Compile-only and never bundled; the tests run with them so the locks are tested for real.
+	for (String sibling : ["../chest-utils/gradle.properties", "../moredoor/gradle.properties"]) {
+		def jar = siblingJar(sibling, true)
+		if (jar != null) {
+			compileOnly files(jar)
+			gametestCompileOnly files(jar)
+			gametestRuntimeOnly files(jar)
+		}
+	}
+	// Nothing here names stackz: a golem asks every stack and container its own limit, which is
+	// what stackz changes. It is on the tests' runtime to check a whole stackz stack moves.
+	def stackz = siblingJar("../stackz/gradle.properties", false)
+	if (stackz != null) gametestRuntimeOnly files(stackz)
+
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+	implementation(project(':pandorical'))
+}
+
+// Fabric tests these predicates against the loader's *normalized* game version,
+// not Mojang's id: 26.3-snapshot-10 is compared as 26.3-alpha.10. So a floor of
+// ">=26.3" is false on every 26.3 snapshot, and writing the obvious thing makes
+// the mod refuse to load on the version it was built for. Derived from the pin
+// rather than written into the manifest, so the two cannot drift apart.
+def mcFloor = project.minecraft_version
+	.replaceFirst(/-snapshot-/, '-alpha.')
+	.replaceFirst(/-pre-/, '-pre.')
+	.replaceFirst(/-rc-/, '-rc.')
+// The trailing dash is load-bearing: "<26.4" would still admit 26.4's snapshots,
+// because a prerelease sorts below its own release.
+def mcParts = mcFloor.tokenize('.-')
+def minecraftDependency = ">=${mcFloor} <${mcParts[0]}.${(mcParts[1] as int) + 1}-"
+// The +26.3 build tag is ignored in comparison; the floor is the number.
+def fabricApiFloor = ">=" + project.fabric_version.replaceFirst(/\+.*$/, '')
+
+processResources {
+	inputs.property "version", project.version
+	inputs.property "minecraftDependency", minecraftDependency
+	inputs.property "loaderVersion", project.loader_version
+	inputs.property "fabricApiVersion", fabricApiFloor
+	filteringCharset "UTF-8"
+
+	filesMatching("fabric.mod.json") {
+		expand "version": project.version,
+		       "minecraftDependency": minecraftDependency,
+		       "loaderVersion": project.loader_version,
+		       "fabricApiVersion": fabricApiFloor
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.encoding = "UTF-8"
+	it.options.release = 25
+}
+
+java {
+	withSourcesJar()
+}
+
+jar {
+	from("LICENSE") {
+		rename { "${it}_${project.base.archivesName.get()}"}
+	}
+	// The readme rides in the jar beside the licence, so a server can show it in-game.
+	from("README.md") {
+		rename { "README_${project.base.archivesName.get()}.md" }
+	}
+}

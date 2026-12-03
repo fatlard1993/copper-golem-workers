@@ -1,0 +1,44 @@
+{
+	"schemaVersion": 1,
+	"id": "copper-golem-workers-justfatlard",
+	"version": "${version}",
+	"name": "Copper Golem Workers",
+	"description": "Copper golems that sort properly, remember where things go, and work with their owner's keys",
+	"authors": [
+		"justfatlard"
+	],
+	"contact": {
+		"homepage": "https://github.com/fatlard1993/copper-golem-workers",
+		"sources": "https://github.com/fatlard1993/copper-golem-workers",
+		"issues": "https://github.com/fatlard1993/copper-golem-workers/issues"
+	},
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"justfatlard.copper_golem_workers.Main"
+		]
+	},
+	"mixins": [
+		"copper-golem-workers-justfatlard.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=${loaderVersion}",
+		"minecraft": "${minecraftDependency}",
+		"java": ">=25",
+		"pandorical": ">=15.13.0",
+		"fabric-api": "${fabricApiVersion}"
+	},
+	"suggests": {
+		"chest-utils": "*",
+		"moredoor-justfatlard": "*",
+		"stackz": "*"
+	},
+	"custom": {
+		"modmenu": {
+			"links": {
+				"modmenu.donate": "https://github.com/sponsors/fatlard1993"
+			}
+		}
+	}
+}

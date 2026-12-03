@@ -1,0 +1,15 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "justfatlard.copper_golem_workers.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"BlockItemMixin",
+		"CopperGolemAiMixin",
+		"CopperGolemMixin",
+		"DoorBlockMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

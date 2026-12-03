@@ -1,0 +1,444 @@
+package justfatlard.copper_golem_workers;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.behavior.BehaviorUtils;
+import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
+import net.minecraft.world.entity.ai.behavior.TransportItemsBetweenContainers;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.entity.animal.golem.CopperGolem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The copper golem's sorting, in place of vanilla's: take a whole stack from a copper chest and
+ * walk it to where it belongs.
+ *
+ * <p>Where it belongs, in order: a chest the golem's {@link Ledger} says holds that item, then a
+ * chest it has not looked in yet, then the chest whose items are most {@link Likeness like} it, then
+ * an empty chest, which starts a category of its own. With none of those, the stack goes back to a
+ * copper chest and is left there for a while, so one item with no home never stops the rest being
+ * sorted.
+ *
+ * <p>Extends vanilla's behaviour only to stand where it stood: the golem's brain is built with one,
+ * and its animations and sounds are the callbacks vanilla hands it, used here unchanged.
+ */
+public final class Sorting extends TransportItemsBetweenContainers {
+	private static final int HORIZONTAL_REACH = 32;
+	private static final int VERTICAL_REACH = 8;
+	/** How long a chest is held open, as vanilla does: its animations are timed to it. */
+	private static final int OPEN_TICKS = TARGET_INTERACTION_TIME;
+	private static final int COOLDOWN = 140;
+	/** Within this, a golem waits its turn at a chest somebody else has open. */
+	private static final double QUEUE_DISTANCE = 3.0;
+	/** How far round a chest a golem can work it: a block across, and down from the third row. */
+	private static final double REACH_ACROSS = 1.0;
+	private static final double REACH_UP = 1.5;
+	/** Long enough to walk anywhere in reach; past it, the chest is out of reach for now. */
+	private static final int WALK_GIVE_UP = 400;
+	/** How long an item with no home is left where it was put back. */
+	private static final long HOMELESS_FOR = 6000L;
+	/** How long a chest out of reach, or a copper chest found empty, is passed over. */
+	private static final long PASS_OVER_FOR = 200L;
+	/** Paths tried for one choice before the rest wait for the next tick. */
+	private static final int PATHS_PER_TICK = 4;
+	/** Chests visited with one stack before it is taken to have no home. */
+	private static final int MOST_VISITS = 24;
+
+	private enum Job { TAKE, PUT, RETURN }
+
+	private record Target(GlobalPos key, TransportItemTarget at, Job job) {
+		BlockPos pos() {
+			return this.at.pos();
+		}
+	}
+
+	private final float speed;
+	private final Map<ContainerInteractionState, OnTargetReachedInteraction> animations;
+	private final Consumer<PathfinderMob> onTravelling;
+	private final Predicate<TransportItemTarget> othersAtIt;
+
+	private @Nullable Target target;
+	private @Nullable ContainerInteractionState showing;
+	private int openTicks;
+	private int walkTicks;
+	private int visits;
+	private @Nullable GlobalPos takenFrom;
+	private final Map<GlobalPos, Long> passOver = new HashMap<>();
+	private final Set<GlobalPos> tookNone = new HashSet<>();
+	private final Map<Item, Long> homeless = new HashMap<>();
+
+	public Sorting(float speed, Map<ContainerInteractionState, OnTargetReachedInteraction> animations,
+			Consumer<PathfinderMob> onTravelling, Predicate<TransportItemTarget> othersAtIt) {
+		super(speed, state -> false, state -> false, HORIZONTAL_REACH, VERTICAL_REACH, animations, onTravelling, othersAtIt);
+		this.speed = speed;
+		this.animations = animations;
+		this.onTravelling = onTravelling;
+		this.othersAtIt = othersAtIt;
+	}
+
+	@Override
+	protected boolean checkExtraStartConditions(ServerLevel level, PathfinderMob body) {
+		return body instanceof CopperGolem && !body.isLeashed();
+	}
+
+	@Override
+	protected boolean canStillUse(ServerLevel level, PathfinderMob body, long timestamp) {
+		return body.getBrain().getMemory(MemoryModuleType.TRANSPORT_ITEMS_COOLDOWN_TICKS).isEmpty()
+			&& !body.isPanicking() && !body.isLeashed();
+	}
+
+	@Override
+	protected void start(ServerLevel level, PathfinderMob body, long timestamp) {
+		if (body.getNavigation() instanceof GroundPathNavigation navigation) navigation.setCanPathToTargetsBelowSurface(true);
+	}
+
+	@Override
+	protected void stop(ServerLevel level, PathfinderMob body, long timestamp) {
+		this.letGo(body);
+		if (body.getNavigation() instanceof GroundPathNavigation navigation) navigation.setCanPathToTargetsBelowSurface(false);
+	}
+
+	@Override
+	protected void tick(ServerLevel level, PathfinderMob body, long timestamp) {
+		CopperGolem golem = (CopperGolem) body;
+		long now = level.getGameTime();
+		if (this.target != null && !this.stillThere(level, golem, this.target)) this.letGo(body);
+		if (this.target == null) {
+			this.target = this.choose(level, golem, now);
+			if (this.target == null) {
+				body.getBrain().setMemory(MemoryModuleType.TRANSPORT_ITEMS_COOLDOWN_TICKS, COOLDOWN);
+				return;
+			}
+			this.onTravelling.accept(body);
+		}
+
+		Target at = this.target;
+		if (this.openTicks > 0) {
+			this.keepOpen(level, golem, at, now);
+			return;
+		}
+		boolean othersAtIt = this.othersAtIt.test(at.at());
+		if (this.inReach(level, golem, at, golem.getBoundingBox()) && this.seesAnySide(level, golem, at)) {
+			if (othersAtIt) {
+				stand(body);
+				return;
+			}
+			this.openTicks = 1;
+			this.showing = this.whatWillHappen(level, golem, at, now);
+			this.keepOpen(level, golem, at, now);
+			return;
+		}
+		if (othersAtIt && body.position().closerThan(Vec3.atCenterOf(at.pos()), QUEUE_DISTANCE)) {
+			stand(body);
+			return;
+		}
+		BehaviorUtils.setWalkAndLookTargetMemories(body, at.pos(), this.speed, 0);
+		if (++this.walkTicks > WALK_GIVE_UP) {
+			this.passOver.put(at.key(), now + PASS_OVER_FOR);
+			this.letGo(body);
+		}
+	}
+
+	/** One tick at an open chest: look at it, stand still, play vanilla's animation, and at the end do it. */
+	private void keepOpen(ServerLevel level, CopperGolem golem, Target at, long now) {
+		if (!this.inReach(level, golem, at, golem.getBoundingBox().inflate(1.0))) {
+			this.letGo(golem);
+			return;
+		}
+		golem.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(at.pos()));
+		stand(golem);
+		OnTargetReachedInteraction animation = this.showing == null ? null : this.animations.get(this.showing);
+		if (animation != null) animation.accept(golem, at.at(), this.openTicks);
+		if (this.openTicks++ < OPEN_TICKS) return;
+
+		switch (at.job()) {
+			case TAKE -> this.take(golem, at, now);
+			case PUT -> this.put(level, golem, at, now);
+			case RETURN -> this.putBack(golem, at, now);
+		}
+		this.letGo(golem);
+	}
+
+	/** Which of vanilla's animations to play, decided as the lid opens. */
+	private ContainerInteractionState whatWillHappen(ServerLevel level, CopperGolem golem, Target at, long now) {
+		Container container = at.at().container();
+		return switch (at.job()) {
+			case TAKE -> Containers.firstSlot(container, stack -> !this.isHomeless(stack.getItem(), now)) >= 0
+				? ContainerInteractionState.PICKUP_ITEM : ContainerInteractionState.PICKUP_NO_ITEM;
+			case PUT -> {
+				// It sees what is in the chest as it opens it, which may be news.
+				Ledger.look(golem, at.key(), container, now);
+				List<Candidate> plan = this.plan(level, golem, golem.getMainHandItem().getItem(), now);
+				yield !plan.isEmpty() && plan.getFirst().key.equals(at.key())
+					? ContainerInteractionState.PLACE_ITEM : ContainerInteractionState.PLACE_NO_ITEM;
+			}
+			case RETURN -> ContainerInteractionState.PLACE_ITEM;
+		};
+	}
+
+	private void take(CopperGolem golem, Target at, long now) {
+		Container container = at.at().container();
+		int slot = Containers.firstSlot(container, stack -> !this.isHomeless(stack.getItem(), now));
+		if (slot < 0) {
+			this.passOver.put(at.key(), now + PASS_OVER_FOR);
+		} else {
+			golem.setItemSlot(EquipmentSlot.MAINHAND, Containers.takeWhole(container, slot));
+			golem.setGuaranteedDrop(EquipmentSlot.MAINHAND);
+			this.takenFrom = at.key();
+			this.tookNone.clear();
+			this.passOver.clear();
+			this.visits = 0;
+		}
+		Ledger.look(golem, at.key(), container, now);
+	}
+
+	private void put(ServerLevel level, CopperGolem golem, Target at, long now) {
+		if (this.showing != ContainerInteractionState.PLACE_ITEM) return;
+		Container container = at.at().container();
+		ItemStack left = Containers.insert(container, golem.getMainHandItem());
+		golem.setItemSlot(EquipmentSlot.MAINHAND, left);
+		Ledger.look(golem, at.key(), container, now);
+		if (left.isEmpty()) this.delivered();
+		else this.tookNone.add(at.key());
+	}
+
+	private void putBack(CopperGolem golem, Target at, long now) {
+		Container container = at.at().container();
+		ItemStack held = golem.getMainHandItem();
+		this.homeless.put(held.getItem(), now + HOMELESS_FOR);
+		ItemStack left = Containers.insert(container, held);
+		golem.setItemSlot(EquipmentSlot.MAINHAND, left);
+		Ledger.look(golem, at.key(), container, now);
+		if (left.isEmpty()) this.delivered();
+		else this.tookNone.add(at.key());
+	}
+
+	private void delivered() {
+		this.tookNone.clear();
+		this.passOver.clear();
+		this.takenFrom = null;
+		this.visits = 0;
+	}
+
+	private @Nullable Target choose(ServerLevel level, CopperGolem golem, long now) {
+		this.passOver.values().removeIf(until -> until <= now);
+		this.homeless.values().removeIf(until -> until <= now);
+
+		ItemStack held = golem.getMainHandItem();
+		if (held.isEmpty()) return this.firstReachable(level, golem, this.sources(level, golem, now), Job.TAKE, now);
+
+		if (this.visits++ < MOST_VISITS) {
+			Target put = this.firstReachable(level, golem, this.plan(level, golem, held.getItem(), now), Job.PUT, now);
+			if (put != null) return put;
+		}
+		// Nowhere for it: back where it came from first, or any copper chest with room.
+		List<Candidate> back = new ArrayList<>(this.scan(level, golem, Main.SOURCES));
+		back.removeIf(c -> this.tookNone.contains(c.key) || this.passOver.containsKey(c.key));
+		back.sort(Comparator.comparing((Candidate c) -> !c.key.equals(this.takenFrom)).thenComparingDouble(c -> c.distance));
+		return this.firstReachable(level, golem, back, Job.RETURN, now);
+	}
+
+	/** Copper chests to take from, nearest first, leaving out any it saw holding only homeless items. */
+	private List<Candidate> sources(ServerLevel level, CopperGolem golem, long now) {
+		List<Candidate> found = new ArrayList<>(this.scan(level, golem, Main.SOURCES));
+		found.removeIf(c -> {
+			if (this.passOver.containsKey(c.key)) return true;
+			Ledger.Seen seen = Ledger.seen(golem, c.key, now);
+			return seen != null && !seen.isEmpty() && seen.items().stream().allMatch(item -> this.isHomeless(item, now));
+		});
+		found.sort(Comparator.comparingDouble(c -> c.distance));
+		return found;
+	}
+
+	/**
+	 * Where {@code item} should go, best first: chests known to hold it, then chests not looked in,
+	 * then the chests most like it, then empty ones.
+	 */
+	private List<Candidate> plan(ServerLevel level, CopperGolem golem, Item item, long now) {
+		List<Candidate> holding = new ArrayList<>();
+		List<Candidate> unseen = new ArrayList<>();
+		List<Candidate> alike = new ArrayList<>();
+		Map<Candidate, Likeness.Match> likeness = new HashMap<>();
+		List<Candidate> empty = new ArrayList<>();
+
+		for (Candidate c : this.scan(level, golem, Main.DESTINATIONS)) {
+			if (this.tookNone.contains(c.key) || this.passOver.containsKey(c.key)) continue;
+			Ledger.Seen seen = Ledger.seen(golem, c.key, now);
+			if (seen == null) {
+				unseen.add(c);
+			} else if (seen.items().contains(item)) {
+				if (seen.hadRoomFor(item)) holding.add(c);
+			} else if (seen.isEmpty()) {
+				empty.add(c);
+			} else if (seen.freeSlot()) {
+				Likeness.Match match = Likeness.of(item, seen.items());
+				if (match.tier() != Likeness.Tier.NONE) {
+					alike.add(c);
+					likeness.put(c, match);
+				}
+			}
+		}
+
+		Comparator<Candidate> nearest = Comparator.comparingDouble(c -> c.distance);
+		holding.sort(nearest);
+		unseen.sort(nearest);
+		alike.sort(Comparator.comparing((Candidate c) -> likeness.get(c)).reversed().thenComparing(nearest));
+		empty.sort(nearest);
+
+		List<Candidate> plan = new ArrayList<>(holding);
+		plan.addAll(unseen);
+		plan.addAll(alike);
+		plan.addAll(empty);
+		return plan;
+	}
+
+	private @Nullable Target firstReachable(ServerLevel level, CopperGolem golem, List<Candidate> candidates, Job job, long now) {
+		int tried = 0;
+		for (Candidate c : candidates) {
+			if (tried++ >= PATHS_PER_TICK) break;
+			TransportItemTarget at = TransportItemTarget.tryCreatePossibleTarget(c.blockEntity, level);
+			if (at == null) continue;
+			Target target = new Target(c.key, at, job);
+			if (this.canGetTo(level, golem, target)) {
+				this.walkTicks = 0;
+				return target;
+			}
+			this.passOver.put(c.key, now + PASS_OVER_FOR);
+		}
+		return null;
+	}
+
+	private boolean canGetTo(ServerLevel level, CopperGolem golem, Target target) {
+		if (this.inReach(level, golem, target, golem.getBoundingBox())) return true;
+		Path path = golem.getNavigation().createPath(target.pos(), 1);
+		if (path == null) return false;
+		Node end = path.getEndNode();
+		if (end == null) return false;
+		Vec3 feet = Vec3.atBottomCenterOf(end.asBlockPos());
+		AABB box = golem.getBoundingBox();
+		return this.inReach(level, golem, target, box.move(feet.subtract(golem.position())));
+	}
+
+	private boolean inReach(ServerLevel level, CopperGolem golem, Target target, AABB golemBox) {
+		BlockState state = target.at().state();
+		AABB shape = state.getCollisionShape(level, target.pos()).isEmpty()
+			? new AABB(0, 0, 0, 1, 1, 1) : state.getCollisionShape(level, target.pos()).bounds();
+		AABB reach = new AABB(shape.minX - REACH_ACROSS, shape.minY - REACH_UP, shape.minZ - REACH_ACROSS,
+			shape.maxX + REACH_ACROSS, shape.maxY + 0.5, shape.maxZ + REACH_ACROSS).move(target.pos());
+		return reach.intersects(golemBox);
+	}
+
+	/** Whether the golem's eyes see a face of the chest: it does not open one through a wall or floor. */
+	private boolean seesAnySide(ServerLevel level, CopperGolem golem, Target target) {
+		Vec3 eyes = golem.getEyePosition();
+		Vec3 center = Vec3.atCenterOf(target.pos());
+		for (Direction side : Direction.values()) {
+			Vec3 face = center.add(0.5 * side.getStepX(), 0.5 * side.getStepY(), 0.5 * side.getStepZ());
+			HitResult hit = level.clip(new ClipContext(eyes, face, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, golem));
+			if (hit.getType() == HitResult.Type.BLOCK && ((net.minecraft.world.phys.BlockHitResult) hit).getBlockPos().equals(target.pos())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private boolean stillThere(ServerLevel level, CopperGolem golem, Target target) {
+		BlockEntity there = level.getBlockEntity(target.pos());
+		if (there != target.at().blockEntity()) return false;
+		BlockState state = there.getBlockState();
+		boolean wanted = state.is(target.job() == Job.PUT ? Main.DESTINATIONS : Main.SOURCES);
+		if (!wanted) Ledger.forget(golem, target.key());
+		return wanted && Access.mayOpenContainer(level, golem, target.pos(), state, there);
+	}
+
+	private boolean isHomeless(Item item, long now) {
+		Long until = this.homeless.get(item);
+		return until != null && until > now;
+	}
+
+	/** One container in reach: the double chest's two halves are one, kept under its lower position. */
+	private record Candidate(GlobalPos key, BlockEntity blockEntity, double distance) {}
+
+	private List<Candidate> scan(ServerLevel level, CopperGolem golem, net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> tag) {
+		BlockPos center = golem.blockPosition();
+		AABB area = new AABB(center).inflate(HORIZONTAL_REACH, VERTICAL_REACH, HORIZONTAL_REACH);
+		Map<GlobalPos, Candidate> found = new HashMap<>();
+		int chunks = Math.floorDiv(HORIZONTAL_REACH, 16) + 1;
+		for (ChunkPos chunkPos : ChunkPos.rangeClosed(ChunkPos.containing(center), chunks).toList()) {
+			LevelChunk chunk = level.getChunkSource().getChunkNow(chunkPos.x(), chunkPos.z());
+			if (chunk == null) continue;
+			for (BlockEntity blockEntity : chunk.getBlockEntities().values()) {
+				BlockPos pos = blockEntity.getBlockPos();
+				BlockState state = blockEntity.getBlockState();
+				if (!state.is(tag) || !area.contains(pos.getX(), pos.getY(), pos.getZ())) continue;
+				if (!Access.mayOpenContainer(level, golem, pos, state, blockEntity)) continue;
+				GlobalPos key = new GlobalPos(level.dimension(), keyOf(pos, state));
+				double distance = pos.distToCenterSqr(golem.position());
+				Candidate already = found.get(key);
+				if (already == null || distance < already.distance) found.put(key, new Candidate(key, blockEntity, distance));
+			}
+		}
+		return List.copyOf(found.values());
+	}
+
+	private static BlockPos keyOf(BlockPos pos, BlockState state) {
+		if (!(state.getBlock() instanceof ChestBlock) || state.getValueOrElse(ChestBlock.TYPE, ChestType.SINGLE) == ChestType.SINGLE) {
+			return pos;
+		}
+		BlockPos other = ChestBlock.getConnectedBlockPos(pos, state);
+		return other.asLong() < pos.asLong() ? other : pos;
+	}
+
+	private void letGo(PathfinderMob body) {
+		Target at = this.target;
+		if (at != null && body instanceof CopperGolem golem) {
+			Container container = at.at().container();
+			if (container.getEntitiesWithContainerOpen().contains(golem)) container.stopOpen(golem);
+		}
+		this.target = null;
+		this.showing = null;
+		this.openTicks = 0;
+		this.walkTicks = 0;
+		this.onTravelling.accept(body);
+		body.getNavigation().stop();
+		body.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+	}
+
+	private static void stand(PathfinderMob body) {
+		body.getNavigation().stop();
+		body.setXxa(0F);
+		body.setYya(0F);
+		body.setSpeed(0F);
+		body.setDeltaMovement(0.0, body.getDeltaMovement().y, 0.0);
+	}
+}

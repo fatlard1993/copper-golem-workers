@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "copper-golem-workers-gametest",
+	"version": "1.0.0",
+	"name": "Copper Golem Workers tests",
+	"description": "Loads the mod and sets copper golems sorting: past ten chests, from memory, around a homeless item, and through locks.",
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": [
+			"justfatlard.copper_golem_workers.gametest.SmokeTest",
+			"justfatlard.copper_golem_workers.gametest.SortsFarAndRemembers",
+			"justfatlard.copper_golem_workers.gametest.HomelessItems",
+			"justfatlard.copper_golem_workers.gametest.OwnersLocks"
+		]
+	},
+	"depends": {
+		"copper-golem-workers-justfatlard": "*",
+		"fabric-client-gametest-api-v1": "*"
+	}
+}

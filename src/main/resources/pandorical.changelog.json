@@ -1,0 +1,15 @@
+{
+	"overview": [
+		"Copper golems sort properly: they remember which chest holds what, carry whole stacks, file an item with no chest of its own beside the things most like it, and open only what their owner may."
+	],
+	"versions": {
+		"1.0.0": [
+			"A copper golem remembers what it saw in each chest and walks a stack straight to the chest that holds it.",
+			"It carries a whole stack at a time, as big as the chest it came from holds.",
+			"An item with no chest of its own goes to the chest of the things most like it, then to an empty chest; with neither, it goes back to the copper chest for a while instead of being carried forever.",
+			"It reaches every chest in range, not only the ten nearest, and works the third row of a wall of chests.",
+			"A golem works for the player who built it, or who claims it by sneak-using it with an empty hand. It opens a chest or door locked with Chest Utils or More Doors only if its owner may.",
+			"Where it takes from and puts into are block tags a datapack can add to."
+		]
+	}
+}
