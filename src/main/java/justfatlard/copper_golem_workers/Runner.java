@@ -1,6 +1,7 @@
 package justfatlard.copper_golem_workers;
 
 import java.util.Map;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -443,6 +444,8 @@ final class Runner {
 		if (++this.ticks > WALK_GIVE_UP) this.fail(level, golem, "it could not get to where the step works");
 	}
 
+	private @Nullable ItemEntity goingFor;
+
 	/** How far around a place {@code pick up} and {@code items near} look for items on the ground. */
 	private static final double ITEMS_AROUND = 3;
 
@@ -486,11 +489,16 @@ final class Runner {
 		List<ItemEntity> fits = this.lying(level, box, item).stream()
 			.filter(lying -> held.isEmpty() || ItemStack.isSameItemSameComponents(held, lying.getItem()) && held.getCount() < held.getMaxStackSize())
 			.toList();
-		if (fits.isEmpty()) {
+		// The one it is going for, while it is still there to have; else the nearest it can get to, looked for afresh.
+		ItemEntity nearest = this.goingFor != null && fits.contains(this.goingFor) ? this.goingFor : fits.stream()
+			.sorted(java.util.Comparator.comparingDouble(lying -> golem.distanceToSqr(lying))).limit(MOST_TRIED)
+			.filter(lying -> Hands.canGetTo(level, golem, lying.blockPosition(), level.getBlockState(lying.blockPosition())))
+			.findFirst().orElse(null);
+		this.goingFor = nearest;
+		if (nearest == null) {
 			this.next();
 			return;
 		}
-		ItemEntity nearest = fits.stream().min(java.util.Comparator.comparingDouble(lying -> golem.distanceToSqr(lying))).get();
 		// A mob's own reach for items, a block out from its body: one lying under a sheep is still in reach beside it.
 		if (golem.getBoundingBox().inflate(1.0, 0.5, 1.0).intersects(nearest.getBoundingBox())) {
 			if (nearest.hasPickUpDelay()) {
@@ -725,11 +733,22 @@ final class Runner {
 			TransportItemTarget opened = blockEntity == null ? null : TransportItemTarget.tryCreatePossibleTarget(blockEntity, level);
 			return opened != null && container.test(opened.container(), pos);
 		};
-		return this.findWhere(level, golem, target, fits);
+		return this.findWhere(level, golem, target, fits, true);
 	}
 
-	/** The block a target names that passes {@code fits}: the one at a position, or the nearest of its kind in range. */
 	private @Nullable BlockPos findWhere(ServerLevel level, CopperGolem golem, Target target, Predicate<BlockPos> fits) {
+		return this.findWhere(level, golem, target, fits, true);
+	}
+
+	/** How many of the nearest of a kind are tried for a way to them, nearest first, before none counts. */
+	private static final int MOST_TRIED = 12;
+
+	/**
+	 * The block a target names that passes {@code fits}: the one at a position, or the nearest of its kind
+	 * in range. With {@code reachable}, the nearest it can get to: one behind a shut gate is not there for
+	 * it, so a gate opened or shut says what a program may get at.
+	 */
+	private @Nullable BlockPos findWhere(ServerLevel level, CopperGolem golem, Target target, Predicate<BlockPos> fits, boolean reachable) {
 		return switch (target) {
 			case Target.At at -> {
 				BlockPos pos = new BlockPos(at.x(), at.y(), at.z());
@@ -740,14 +759,25 @@ final class Runner {
 				if (matcher == null) yield null;
 				Predicate<BlockState> block = nearest.grown() ? matcher.and(Runner::grown) : matcher;
 				BlockPos center = golem.blockPosition();
-				BlockPos best = null;
-				double bestDistance = Double.MAX_VALUE;
+				List<BlockPos> found = new ArrayList<>();
 				for (BlockPos pos : BlockPos.betweenClosed(center.offset(-NEAREST_ACROSS, -NEAREST_UP, -NEAREST_ACROSS),
 						center.offset(NEAREST_ACROSS, NEAREST_UP, NEAREST_ACROSS))) {
-					double distance = pos.distSqr(center);
-					if (distance >= bestDistance || !block.test(level.getBlockState(pos)) || !fits.test(pos)) continue;
-					best = pos.immutable();
-					bestDistance = distance;
+					if (block.test(level.getBlockState(pos))) found.add(pos.immutable());
+				}
+				found.sort(java.util.Comparator.comparingDouble(pos -> pos.distSqr(center)));
+				int tried = 0;
+				BlockPos best = null;
+				for (BlockPos pos : found) {
+					if (!fits.test(pos)) continue;
+					if (!reachable) {
+						best = pos;
+						break;
+					}
+					if (Hands.canGetTo(level, golem, pos, level.getBlockState(pos))) {
+						best = pos;
+						break;
+					}
+					if (++tried >= MOST_TRIED) break;
 				}
 				yield best;
 			}
@@ -803,7 +833,8 @@ final class Runner {
 			case Target.At at -> new BlockPos(at.x(), at.y(), at.z());
 			case Target.Nearest nearest -> {
 				if (level.getGameTime() >= this.triggerFound + REFIND_TRIGGER) {
-					this.triggerAt = this.find(level, golem, target, state -> true, null);
+					// Watched, not walked to: a sensor up on a roof sets a program off as well as a lever at hand.
+					this.triggerAt = this.findWhere(level, golem, target, any -> true, false);
 					this.triggerFound = level.getGameTime();
 				}
 				yield this.triggerAt;
@@ -830,6 +861,7 @@ final class Runner {
 	private void jump(int to) {
 		this.phase = Phase.FIND;
 		this.at = null;
+		this.goingFor = null;
 		this.ticks = 0;
 		this.index = to;
 	}

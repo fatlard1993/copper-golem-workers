@@ -61,7 +61,9 @@ sort
 | `wait <ticks>` | Stands still |
 | `sort` | Files what it holds, as a sorting golem would |
 
-An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. `nearest grown wheat` is the nearest of a crop at its last age, ready to cut. For taking and putting, nearest means the nearest container that can do it. Bare names are Minecraft's.
+An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. `nearest grown wheat` is the nearest of a crop at its last age, ready to cut.
+
+Nearest means the nearest the golem can get to. A chest behind a shut fence gate or iron door is not there for it, so a gate is a switch: open it and the golem works what is behind it, shut it and the golem goes on to the next nearest. A golem opens wooden doors as it walks, so a wooden door shuts it out only when it is locked against the golem's owner. As with any mob, a block standing beside the fence is a step to climb over by, and a block within arm's reach over the fence is still in reach, as it would be for you. The block a `when` or `while` line watches needs no way to it: a daylight sensor up on the roof works. For taking and putting, nearest means the nearest container that can do it. Bare names are Minecraft's.
 
 Six worked programs are under [Example Programs](#example-programs).
 

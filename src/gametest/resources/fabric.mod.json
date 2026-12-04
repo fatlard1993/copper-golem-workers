@@ -23,6 +23,7 @@
 			"justfatlard.copper_golem_workers.gametest.Shearing",
 			"justfatlard.copper_golem_workers.gametest.ToolUses",
 			"justfatlard.copper_golem_workers.gametest.Examples",
+			"justfatlard.copper_golem_workers.gametest.GatedByAccess",
 			"justfatlard.copper_golem_workers.gametest.LoopsAndChoices",
 			"justfatlard.copper_golem_workers.gametest.Observations",
 			"justfatlard.copper_golem_workers.gametest.GolemsPictured"

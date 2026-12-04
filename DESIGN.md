@@ -65,6 +65,12 @@ only unlocked and public things.
   narrows the nearest to a crop at its last age, the same test as `is grown`:
   a field ripens unevenly, and `break nearest wheat` would cut whatever wheat
   was closest. A word in the place, not block states, which nobody types.
+  Nearest is the nearest the golem has a way to, in steps and ifs alike, so
+  an if asks about the block its steps will walk to; a shut gate or door
+  then decides what a program can get at. Triggers are watched, not walked
+  to, and take the nearest by distance. The twelve nearest are tried for a
+  path, nearest first: pathfinding is the cost, and a dozen shut away is a
+  build no golem is meant to work.
 - **Generalized when recorded**: "took 16 cobblestone from slot 3" is "take
   cobblestone".
 - **Failure**: a step that cannot be done abandons the run; the golem goes
