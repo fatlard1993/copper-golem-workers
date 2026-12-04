@@ -1,5 +1,7 @@
 package justfatlard.copper_golem_workers;
 
+import justfatlard.pandorical.work.Containers;
+import justfatlard.pandorical.work.Tool;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -9,10 +11,10 @@ import java.util.UUID;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import justfatlard.copper_golem_workers.program.ItemMatch;
-import justfatlard.copper_golem_workers.program.Program;
-import justfatlard.copper_golem_workers.program.Step;
-import justfatlard.copper_golem_workers.program.Target;
+import justfatlard.pandorical.program.ItemMatch;
+import justfatlard.pandorical.program.Program;
+import justfatlard.pandorical.program.Step;
+import justfatlard.pandorical.program.Target;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;

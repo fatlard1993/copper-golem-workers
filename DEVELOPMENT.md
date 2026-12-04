@@ -8,11 +8,17 @@
 
 or, from anywhere in the suite, `mc-build copper-golem-workers`.
 
-Compiles against Pandorical's working tree as a subproject, and against
-chest-utils' and moredoor's built jars as optional compile-only dependencies. If
-either is checked out but not built, the build stops and says so rather than
-quietly dropping the lock checks. stackz is never compiled against: a golem asks
-every stack and container its own limit, which is all stackz changes.
+Compiles against Pandorical's working tree as a subproject. The mod itself names
+no other mod: chest-utils, moredoor and Kragle each register their own locks
+with Pandorical's work rights, which a golem's work asks. The gametests compile
+and run against their built jars, so the locks are tested for real; if one is
+checked out but not built, the build stops and says so rather than quietly
+dropping those tests. stackz is never compiled against: a golem asks every stack
+and container its own limit, which is all stackz changes.
+
+The program language and the runner that carries a program out live in
+Pandorical (`justfatlard.pandorical.program`), shared with every worker that
+runs programs, NPCs included. This mod is the golem's side of it.
 
 ## How it fits together
 
@@ -21,15 +27,13 @@ every stack and container its own limit, which is all stackz changes.
 | `Sorting` | the behaviour that replaces vanilla's sorter in the golem's brain: choosing, walking, opening, taking, putting |
 | `Ledger` | what a golem saw in each container (saved on the golem) |
 | `Likeness` | how alike two items are: family by narrow tag or name stem, category by creative-menu order |
-| `Containers` | taking a whole stack and putting one in, by the container's own limits |
 | `Owners` | who a golem works for (saved), building and claiming |
-| `Access` | what a golem may open or break: vanilla's lock, then chest-utils, moredoor and Kragle, by its owner's id |
-| `program/` | programs as data, no Minecraft: steps, targets, the trigger, parsing and printing, and `Draft`, the lines both screen views edit |
+| `Access` | what a golem may open or break, as Pandorical's work rights answer for its owner's id |
 | `Library` | a player's programs (saved on the player), Sort built in, and the limit setting |
 | `Programs` | the program a golem runs (its own copy, by id, so it works while its owner is away), keeping it current, and why its last run failed |
 | `Rods` | the program's colour on the knob of the golem's rod, as a Pandorical overlay |
-| `Runner` | carries out a program's steps, waiting on its trigger |
-| `Hands`, `Tool` | what a golem's body can reach and see; breaking and placing as a copper pickaxe and a hand |
+| `GolemWorker` | the golem as Pandorical's runner drives it: walking and looking by its brain, resting by the brain's cooldown, sorting by `Sorting`, vanilla's chest animations, its copper words |
+| `Hands` | what only the golem's own navigation answers: how far a path gets it, and standing still |
 | `Possession` | becoming the golem to record a program |
 | `ProgramScreen` | the Pandorical screen: the library's chips, blocks view and text view |
 | `GolemCommand` | `/golem program` (show, set, edit, use, delete, clear, keep), `/golem programs`, `/golem share` and `/golem shelf` |

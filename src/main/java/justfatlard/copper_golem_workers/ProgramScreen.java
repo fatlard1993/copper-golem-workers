@@ -8,8 +8,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-import justfatlard.copper_golem_workers.program.Draft;
-import justfatlard.copper_golem_workers.program.Program;
+import justfatlard.pandorical.program.Draft;
+import justfatlard.pandorical.program.Program;
 import justfatlard.pandorical.api.ComponentBuilder;
 import justfatlard.pandorical.api.ComponentType;
 import justfatlard.pandorical.api.PandoricalApi;

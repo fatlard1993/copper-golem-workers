@@ -5,7 +5,7 @@ import java.util.Map;
 import justfatlard.copper_golem_workers.Library;
 import justfatlard.copper_golem_workers.Owners;
 import justfatlard.copper_golem_workers.ProgramScreen;
-import justfatlard.copper_golem_workers.program.Program;
+import justfatlard.pandorical.program.Program;
 import justfatlard.copper_golem_workers.Programs;
 import justfatlard.copper_golem_workers.Rods;
 import justfatlard.pandorical.api.PandoricalApi;

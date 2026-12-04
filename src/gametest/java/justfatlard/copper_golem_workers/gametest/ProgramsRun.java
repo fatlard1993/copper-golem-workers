@@ -4,7 +4,7 @@ import java.util.UUID;
 
 import justfatlard.copper_golem_workers.Owners;
 import justfatlard.copper_golem_workers.Programs;
-import justfatlard.copper_golem_workers.program.Program;
+import justfatlard.pandorical.program.Program;
 import justfatlard.kragle.KragleMarks;
 import justfatlard.pandorical.gametest.Smoke;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
