@@ -196,7 +196,8 @@ public record Program(Trigger trigger, List<Step> steps) {
 			case "break" -> new Step.Break(target(w, 1));
 			case "place" -> w.length > 1 && w[1].equals("on") ? new Step.PlaceOn(target(w, 2)) : new Step.Place(target(w, 1));
 			case "pick" -> {
-				String usage = "pick up <item> near <where>";
+				String usage = "pick up <item>, or pick up <item> near <where>";
+				if (w.length == 3 && w[1].equals("up")) yield new Step.PickUp(ItemMatch.parse(w[2]), null);
 				if (w.length < 5 || !w[1].equals("up") || !w[3].equals("near")) throw new IllegalArgumentException(usage);
 				yield new Step.PickUp(ItemMatch.parse(w[2]), target(w, 4));
 			}

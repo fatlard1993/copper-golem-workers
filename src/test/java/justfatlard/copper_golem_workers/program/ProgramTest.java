@@ -37,6 +37,15 @@ class ProgramTest {
 	}
 
 	@Test
+	void pickUpNeedsNoPlace() {
+		Program.Parsed parsed = Program.parse("pick up #wool\npick up any near nearest chest");
+		assertTrue(parsed.ok(), parsed.problems().toString());
+		assertEquals(new Step.PickUp(new ItemMatch("minecraft:wool", true), null), parsed.program().steps().get(0));
+		assertEquals("pick up #wool\npick up any near nearest chest\n", parsed.program().print());
+		for (String bad : new String[] {"pick up", "pick up #wool near", "pick #wool"}) assertFalse(Program.parse(bad).ok(), bad);
+	}
+
+	@Test
 	void aNearestPlaceCanAskForAGrownCrop() {
 		Program.Parsed parsed = Program.parse("break nearest grown wheat\nif nearest grown #crops is wheat\nend\nput any into nearest chest");
 		assertTrue(parsed.ok(), parsed.problems().toString());

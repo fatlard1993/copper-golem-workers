@@ -6,12 +6,12 @@ if nearest #logs is #logs
     end
   end
   put #axes into nearest barrel
-  pick up #logs near nearest #dirt
+  pick up #logs
   if holding #logs
     put any into nearest chest
   end
 end
-pick up #saplings near nearest #dirt
+pick up #saplings
 if holding #saplings
   place on nearest #dirt
 end

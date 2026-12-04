@@ -164,7 +164,7 @@ public final class Draft {
 			case "use" -> "use nearest #buttons";
 			case "walk" -> "walk to " + here;
 			case "throw" -> "throw toward " + here;
-			case "pick up" -> "pick up any near " + here;
+			case "pick up" -> "pick up any";
 			case "use on" -> "use on nearest sheep";
 			case "place on" -> "place on nearest grass_block";
 			case "wait" -> "wait 20";
@@ -192,7 +192,9 @@ public final class Draft {
 	private static String compose(String verb, List<String> joins, List<String> fields) {
 		StringBuilder out = new StringBuilder(verb);
 		if (verb.equals("take") || verb.equals("put") || verb.equals("pick up")) {
-			out.append(' ').append(fields.get(0)).append(' ').append(joins.get(0)).append(' ').append(fields.get(1));
+			out.append(' ').append(fields.get(0));
+			// Pick up's place may be left out: then the word before it goes too.
+			if (!(verb.equals("pick up") && fields.get(1).isBlank())) out.append(' ').append(joins.get(0)).append(' ').append(fields.get(1));
 		} else {
 			for (String join : joins) out.append(' ').append(join);
 			for (String field : fields) out.append(' ').append(field);
