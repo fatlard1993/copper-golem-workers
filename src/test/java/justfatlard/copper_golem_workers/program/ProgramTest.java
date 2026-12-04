@@ -37,6 +37,21 @@ class ProgramTest {
 	}
 
 	@Test
+	void doorsOpenAndNamesInAList() {
+		Program.Parsed parsed = Program.parse(String.join("\n", "if nearest #doors is open", "end", "if Alice near", "end",
+			"if Alice, Bob near", "end", "if not zombie,#skeletons,Steve_2 near", "end", "if alex near", "end"));
+		assertTrue(parsed.ok(), parsed.problems().toString());
+		assertEquals(new Condition.IsState(new Target.Nearest(new BlockMatch("minecraft:doors", true)), "open"), ((Step.If) parsed.program().steps().get(0)).condition());
+		assertEquals(new Condition.Near("alice,bob"), ((Step.If) parsed.program().steps().get(4)).condition());
+		// Names are read whatever their case, as the game matches them.
+		assertEquals(String.join("\n", "if nearest #doors is open", "end", "if alice near", "end", "if alice,bob near", "end",
+			"if not zombie,#skeletons,steve_2 near", "end", "if alex near", "end", ""), parsed.program().print());
+		for (String bad : new String[] {"if Alice,,Bob near", "if ,Bob near", "if Alice Bob near", "if Alice, near"}) {
+			assertFalse(Program.parse(bad + "\nend").ok(), bad);
+		}
+	}
+
+	@Test
 	void pickUpNeedsNoPlace() {
 		Program.Parsed parsed = Program.parse("pick up #wool\npick up any near nearest chest");
 		assertTrue(parsed.ok(), parsed.problems().toString());

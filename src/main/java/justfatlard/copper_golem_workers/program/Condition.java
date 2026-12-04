@@ -51,9 +51,12 @@ public sealed interface Condition {
 		}
 	}
 
-	/** A state of the block there: {@code grown} (a crop at its last age), {@code full} or {@code empty} (a container). */
+	/**
+	 * A state of the block there: {@code grown} (a crop at its last age), {@code full} or {@code empty} (a
+	 * container), {@code open} (a door, gate or trapdoor).
+	 */
 	record IsState(Target at, String state) implements Condition {
-		public static final Set<String> STATES = Set.of("grown", "full", "empty");
+		public static final Set<String> STATES = Set.of("grown", "full", "empty", "open");
 
 		@Override
 		public String toString() {
@@ -62,6 +65,7 @@ public sealed interface Condition {
 	}
 
 	/** Somebody or something within a few blocks of the golem: {@code player}, a player's name, or a mob's id or tag. */
+	/** Someone near: {@code player}, a player's name, a mob's id or tag, or several of those between commas, any of them. */
 	record Near(String who) implements Condition {
 		@Override
 		public String toString() {

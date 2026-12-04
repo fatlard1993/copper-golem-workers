@@ -169,7 +169,19 @@ public record Program(Trigger trigger, List<Step> steps) {
 
 	/** A player's name, a mob's id or a tag of them, as near and use on take one: which, the world says when it is asked. */
 	private static String who(String word) {
-		return word.startsWith("#") ? "#" + Words.shown(Words.namespaced(word.substring(1))) : word.equals("player") ? word : Words.shown(Words.namespaced(word));
+		if (word.startsWith("#")) return "#" + Words.shown(Words.namespaced(word.substring(1)));
+		if (word.equals("player")) return word;
+		return Words.shown(Words.namespaced(word));
+	}
+
+	/** Several, between commas, as one: {@code Alice,Bob} or {@code Alice, Bob}. */
+	private static String whoList(String words) {
+		List<String> each = new ArrayList<>();
+		for (String one : words.split(",", -1)) {
+			if (one.isBlank()) throw new IllegalArgumentException("a name between each comma");
+			each.add(who(one.strip()));
+		}
+		return String.join(",", each);
 	}
 
 	private static Step step(String[] w) {
@@ -246,7 +258,7 @@ public record Program(Trigger trigger, List<Step> steps) {
 	}
 
 	private static final String CONDITIONS = "a condition: powered <where>, power <where> above <n>, holding <item>, <where> has <item>, "
-		+ "<where> is <block>, <where> is grown|full|empty, player near, <name or mob> near, items near <where>, "
+		+ "<where> is <block>, <where> is grown|full|empty|open, player near, <names or mobs> near, items near <where>, "
 		+ "day, night, raining, hurt, exposed, weathered, oxidized; any of them after not";
 
 	private static Condition condition(String[] w) {
@@ -278,9 +290,10 @@ public record Program(Trigger trigger, List<Step> steps) {
 
 			default -> {}
 		}
-		if (w.length == 2 && w[1].equals("near")) {
-			// A player's name or a mob's id: which, the world says when it is asked. Either is a word an id could be.
-			return new Condition.Near(who(w[0]));
+		if (w.length >= 2 && w[w.length - 1].equals("near")) {
+			// A player's name or a mob's id, or several between commas: which, the world says when it is asked.
+			String names = String.join(" ", java.util.Arrays.copyOfRange(w, 0, w.length - 1));
+			if (w.length == 2 || names.contains(",")) return new Condition.Near(whoList(names.replace(" ", "")));
 		}
 		List<String> words = java.util.Arrays.asList(w);
 		int has = words.indexOf("has");
