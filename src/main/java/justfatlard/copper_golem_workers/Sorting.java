@@ -359,6 +359,8 @@ public final class Sorting extends TransportItemsBetweenContainers {
 	}
 
 	private boolean stillThere(ServerLevel level, CopperGolem golem, Target target) {
+		// A chest whose chunk has unloaded is let go rather than loaded again to look at.
+		if (!level.hasChunkAt(target.pos())) return false;
 		BlockEntity there = level.getBlockEntity(target.pos());
 		if (there != target.at().blockEntity()) return false;
 		BlockState state = there.getBlockState();
