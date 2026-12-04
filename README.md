@@ -58,6 +58,7 @@ sort
 | `place <where>` | Places the block it holds |
 | `place on <where>` | Places the block it holds on top of a block, where there is room: `place on nearest grass_block` plants a sapling on the nearest grass with nothing above it |
 | `walk to <where>` | Walks there, onto a pressure plate or just to be there |
+| `look at <where>` | Turns to face it. `look at nearest player` faces the nearest player, and `nearest` with a mob's id or `#tag` faces the nearest of that kind. With none near, it goes straight on |
 | `wait <ticks>` | Stands still |
 | `sort` | Files what it holds, as a sorting golem would |
 

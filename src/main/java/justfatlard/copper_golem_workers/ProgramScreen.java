@@ -77,7 +77,7 @@ public final class ProgramScreen {
 		Map.entry("use on", "#D94A4A"),
 		Map.entry("use", "#D94A4A"),
 		Map.entry("break", "#B07A3A"), Map.entry("place", "#B07A3A"), Map.entry("place on", "#B07A3A"),
-		Map.entry("walk", "#5AAA5A"), Map.entry("wait", "#8A8A8A"),
+		Map.entry("walk", "#5AAA5A"), Map.entry("look", "#5AAA5A"), Map.entry("wait", "#8A8A8A"),
 		Map.entry("repeat", "#9A5AD9"), Map.entry("if", "#9A5AD9"), Map.entry("else", "#9A5AD9"), Map.entry("end", "#9A5AD9"),
 		Map.entry("when", "#C8A020"), Map.entry("while", "#C8A020"));
 
@@ -87,7 +87,7 @@ public final class ProgramScreen {
 		Map.entry("use on", "#FFA02828"),
 		Map.entry("use", "#FFA02828"),
 		Map.entry("break", "#FF7A5020"), Map.entry("place", "#FF7A5020"), Map.entry("place on", "#FF7A5020"),
-		Map.entry("walk", "#FF2F7A2F"), Map.entry("wait", "#FF555555"),
+		Map.entry("walk", "#FF2F7A2F"), Map.entry("look", "#FF2F7A2F"), Map.entry("wait", "#FF555555"),
 		Map.entry("repeat", "#FF6A2FA0"), Map.entry("if", "#FF6A2FA0"), Map.entry("else", "#FF6A2FA0"), Map.entry("end", "#FF6A2FA0"),
 		Map.entry("when", "#FF8A6A00"), Map.entry("while", "#FF8A6A00"));
 
@@ -497,10 +497,10 @@ public final class ProgramScreen {
 					parts.add(text("join:" + i, x + 78, y + 7, shape.joins().get(0), INK));
 					parts.add(input("f:" + i + ":1", x + 104, y + 2, room - 104 - (readOnly ? 0 : POINT), fields.get(1), !readOnly));
 				}
-				case "walk", "throw", "when", "while", "use on" -> {
+				case "walk", "look", "throw", "when", "while", "use on" -> {
 					parts.add(text("join:" + i, x, y + 7, shape.joins().get(0), INK));
 					int gap = switch (shape.verb()) {
-						case "walk" -> 16;
+						case "walk", "look" -> 16;
 						case "throw" -> 40;
 						default -> 46;
 					};
