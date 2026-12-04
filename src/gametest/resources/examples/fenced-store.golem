@@ -1,0 +1,7 @@
+when powered nearest lever
+use nearest #fence_gates
+if nearest barrel has any
+  take any from nearest barrel
+  put any into nearest chest
+end
+use nearest #fence_gates

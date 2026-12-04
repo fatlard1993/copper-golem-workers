@@ -52,7 +52,7 @@ sort
 | `pick up <item>` | Walks to items lying on the ground within its reach and picks them up, nearest first, as many as its hand holds. Ones just dropped, wool a moment off a sheep, it waits beside until they may be picked up. With none there, it goes straight on |
 | `pick up <item> near <where>` | The same, only items lying within three blocks of a place: `pick up any near nearest chest` |
 | `throw toward <where>` | Throws the whole stack it holds to land there: into a hopper, onto a farm, at your feet |
-| `use <where>` | Uses a block as your hand would: presses a button, flips a lever. Holding a tool, uses it on it: a hoe tills, an axe strips, bone meal grows. Programs that say `press` or `flip` still read |
+| `use <where>` | Uses a block as your hand would: presses a button, flips a lever, opens or shuts a gate, door or trapdoor. Holding a tool, uses it on it: a hoe tills, an axe strips, bone meal grows. Programs that say `press` or `flip` still read |
 | `use on nearest <mob>` | Walks to the nearest of a kind (an id like `sheep`, or a `#tag`) what it holds would do something to, and uses it on it: shears on a sheep, a bucket on a cow. With none near, every sheep shorn, it goes straight on |
 | `break <where>` | Breaks a block as a copper pickaxe does: as slowly, and with drops only where a copper pickaxe gets them. Holding a tool that is better at the block, an axe on a log, it uses that, and wears it; one worn out is gone, as yours would be. What drops lands in its hand, or beside the block when its hand holds something else |
 | `place <where>` | Places the block it holds |
@@ -63,9 +63,9 @@ sort
 
 An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. `nearest grown wheat` is the nearest of a crop at its last age, ready to cut.
 
-Nearest means the nearest the golem can get to. A chest behind a shut fence gate or iron door is not there for it, so a gate is a switch: open it and the golem works what is behind it, shut it and the golem goes on to the next nearest. A golem opens wooden doors as it walks, so a wooden door shuts it out only when it is locked against the golem's owner. As with any mob, a block standing beside the fence is a step to climb over by, and a block within arm's reach over the fence is still in reach, as it would be for you. The block a `when` or `while` line watches needs no way to it: a daylight sensor up on the roof works. For taking and putting, nearest means the nearest container that can do it. Bare names are Minecraft's.
+Nearest means the nearest the golem can get to. A chest behind a shut fence gate or iron door is not there for it, so a gate is a switch: open it and the golem works what is behind it, shut it and the golem goes on to the next nearest. A golem opens wooden doors as it walks, so a wooden door shuts it out only when it is locked against the golem's owner. As with any mob, a block standing beside the fence is a step to climb over by, and a block within arm's reach over the fence is still in reach, as it would be for you. The block a `when` or `while` line watches needs no way to it: a daylight sensor up on the roof works. It tries the twelve nearest of a kind for a way to them; past twelve shut away, it finds none. `use` opens and shuts a fence gate, a wooden door or a trapdoor, so a program can open its own way in and shut it after. For taking and putting, nearest means the nearest container that can do it. Bare names are Minecraft's.
 
-Six worked programs are under [Example Programs](#example-programs).
+Seven worked programs are under [Example Programs](#example-programs).
 
 ### Repeats and Choices
 
@@ -258,6 +258,28 @@ if nearest wheat is grown; break nearest grown wheat; put any into nearest chest
 ```
 
 Any crop with an age works the same way: carrots, potatoes, beetroot, nether wart.
+
+### Fenced Store
+
+A barrel kept in a fenced pen, out of reach of everything but the golem. Each time the lever is switched on, the golem opens the gate, brings a stack out to the chest if the barrel has any, and shuts the gate behind it. With the gate shut the barrel is not its nearest, so the if looks in it only once the gate is open.
+
+```
+when powered nearest lever
+use nearest #fence_gates
+if nearest barrel has any
+  take any from nearest barrel
+  put any into nearest chest
+end
+use nearest #fence_gates
+```
+
+To paste:
+
+```
+when powered nearest lever; use nearest #fence_gates; if nearest barrel has any; take any from nearest barrel; put any into nearest chest; end; use nearest #fence_gates
+```
+
+`use` opens a shut gate and shuts an open one, so the program opens and shuts it in turn.
 
 ### Floor Sweeper
 

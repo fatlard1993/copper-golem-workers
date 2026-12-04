@@ -51,7 +51,7 @@ only unlocked and public things.
   it for a short time: its eyes, reach, speed and one stack in hand.
   What you do is recorded as intent, not motion: steps the golem pathfinds
   between on replay.
-- **Steps**: walk to, take, put, throw toward (the drop key, aimed: the arc lands where it says), use (a button pressed, a lever flipped: one
+- **Steps**: walk to, take, put, throw toward (the drop key, aimed: the arc lands where it says), use (a button pressed, a lever flipped, a gate, wooden door or trapdoor opened or shut: one
   verb, since what a hand does is the block's business), step on, break (as a copper
   pickaxe breaks, at its tier and speed), place, place on (the room on top of
   a block: a sapling on grass), pick up (items on the ground, walked to,
@@ -67,7 +67,9 @@ only unlocked and public things.
   was closest. A word in the place, not block states, which nobody types.
   Nearest is the nearest the golem has a way to, in steps and ifs alike, so
   an if asks about the block its steps will walk to; a shut gate or door
-  then decides what a program can get at. Triggers are watched, not walked
+  then decides what a program can get at, whether a player works the gate or
+  the program does with use. Recording records a gate or trapdoor worked, a
+  way the golem never opens on its own; a wooden door it opens as it walks. Triggers are watched, not walked
   to, and take the nearest by distance. The twelve nearest are tried for a
   path, nearest first: pathfinding is the cost, and a dozen shut away is a
   build no golem is meant to work.

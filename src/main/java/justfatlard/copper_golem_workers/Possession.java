@@ -288,12 +288,15 @@ public final class Possession {
 		TransportItemTarget container = blockEntity == null ? null : TransportItemTarget.tryCreatePossibleTarget(blockEntity, level);
 
 		if (container != null) return takeOrPut(player, live, level, container);
-		if (state.getBlock() instanceof ButtonBlock || state.getBlock() instanceof LeverBlock) {
+		// A gate or trapdoor it never opens on its own way through: opening or shutting one is a step, the way
+		// to what it works. Iron ones answer no hand.
+		if (state.getBlock() instanceof ButtonBlock || state.getBlock() instanceof LeverBlock || state.getBlock() instanceof FenceGateBlock
+				|| state.getBlock() instanceof TrapDoorBlock && !state.is(net.minecraft.world.level.block.Blocks.IRON_TRAPDOOR)) {
 			record(player, live, new Step.Use(at(pos)));
 			return InteractionResult.PASS;
 		}
-		// A golem opens doors on its own way through; working one is not a step.
-		if (state.getBlock() instanceof DoorBlock || state.getBlock() instanceof TrapDoorBlock || state.getBlock() instanceof FenceGateBlock) {
+		// A wooden door it opens on its own way through; working one is not a step.
+		if (state.getBlock() instanceof DoorBlock || state.getBlock() instanceof TrapDoorBlock) {
 			return InteractionResult.PASS;
 		}
 		ItemStack held = player.getMainHandItem();

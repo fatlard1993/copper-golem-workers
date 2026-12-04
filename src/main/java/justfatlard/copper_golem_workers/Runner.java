@@ -346,10 +346,24 @@ final class Runner {
 				lever.pull(state, level, pos, null);
 				yield true;
 			}
+			// Opened and shut as a hand does, so a program can open the way to what it works and shut it after. Iron
+			// ones answer redstone only, for a golem as for anyone; a door locked against its owner it may shut, not open.
+			case net.minecraft.world.level.block.DoorBlock door -> (state.getValue(net.minecraft.world.level.block.DoorBlock.OPEN)
+				|| Access.mayOpenDoor(level, golem, pos, state)) && byHand(level, golem, pos, state);
+			case net.minecraft.world.level.block.FenceGateBlock gate -> byHand(level, golem, pos, state);
+			case net.minecraft.world.level.block.TrapDoorBlock trapdoor -> byHand(level, golem, pos, state);
 			default -> !golem.getMainHandItem().isEmpty() && this.withTool(level, golem, player ->
 				player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
 					new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false))).consumesAction());
 		};
+	}
+
+	/** The block's own answer to an empty hand, from a stand-in player where the golem stands, facing as it faces. */
+	private static boolean byHand(ServerLevel level, CopperGolem golem, BlockPos pos, BlockState state) {
+		FakePlayer player = FakePlayer.get(level);
+		player.snapTo(golem.getX(), golem.getY(), golem.getZ(), golem.getYRot(), golem.getXRot());
+		player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+		return state.useWithoutItem(level, player, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false)).consumesAction();
 	}
 
 	/**
