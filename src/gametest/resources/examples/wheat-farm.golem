@@ -1,0 +1,12 @@
+if nearest wheat is grown
+  break nearest grown wheat
+  put any into nearest chest
+  pick up wheat_seeds near nearest farmland
+  if holding wheat_seeds
+    place on nearest farmland
+  end
+  if holding any
+    put any into nearest chest
+  end
+end
+wait 100

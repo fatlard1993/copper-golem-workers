@@ -2,7 +2,8 @@ package justfatlard.copper_golem_workers.program;
 
 /**
  * Where a step acts: one exact block, written {@code 12 64 -3}, or the nearest block matching an id or
- * tag, written {@code nearest #buttons}, found as the step starts.
+ * tag, written {@code nearest #buttons}, found as the step starts; {@code nearest grown wheat} only a
+ * crop at its last age.
  */
 public sealed interface Target {
 
@@ -13,10 +14,14 @@ public sealed interface Target {
 		}
 	}
 
-	record Nearest(BlockMatch block) implements Target {
+	record Nearest(BlockMatch block, boolean grown) implements Target {
+		public Nearest(BlockMatch block) {
+			this(block, false);
+		}
+
 		@Override
 		public String toString() {
-			return "nearest " + this.block;
+			return "nearest " + (this.grown ? "grown " : "") + this.block;
 		}
 	}
 }

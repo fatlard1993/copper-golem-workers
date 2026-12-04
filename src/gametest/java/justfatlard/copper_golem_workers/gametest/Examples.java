@@ -28,6 +28,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 
@@ -56,7 +57,10 @@ public final class Examples implements FabricClientGameTest {
 					&& wool(Kit.containerAt(level, scenes.woolChest)) > 0
 					&& Kit.containerAt(level, scenes.shearsBarrel).getItem(0).is(Items.SHEARS)
 					&& Kit.count(Kit.containerAt(level, scenes.floorChest), Items.COBBLESTONE) == 5
-					&& Kit.count(Kit.containerAt(level, scenes.floorChest), Items.STICK) == 3;
+					&& Kit.count(Kit.containerAt(level, scenes.floorChest), Items.STICK) == 3
+					&& Kit.count(Kit.containerAt(level, scenes.wheatChest), Items.WHEAT) == 2
+					&& scenes.ripe.stream().allMatch(crop -> level.getBlockState(crop).is(Blocks.WHEAT)
+						&& ((CropBlock) Blocks.WHEAT).getAge(level.getBlockState(crop)) < 7);
 			}));
 			check(farmed > 0, "the farms did not finish: " + report(session, scenes));
 			Kit.ask(session, server -> {
@@ -65,9 +69,11 @@ public final class Examples implements FabricClientGameTest {
 				check(Kit.count(Kit.containerAt(level, scenes.logChest), Items.OAK_LOG) == 2, "the logs are not in the chest: " + report(session, scenes));
 				check(Kit.containerAt(level, scenes.axeBarrel).getItem(0).getDamageValue() == 2, "the axe was not worn by the two logs it cut");
 				check(Kit.containerAt(level, scenes.shearsBarrel).getItem(0).getDamageValue() >= 1, "the shears were not worn by shearing");
+				List<BlockPos> cut = scenes.young.stream().filter(crop -> !level.getBlockState(crop).is(Blocks.WHEAT)).toList();
+				check(cut.isEmpty(), "the wheat farm cut young wheat at " + cut);
 				return null;
 			});
-			Kit.said("the tree farm cut, stored and replanted; the shearer sheared and stored the wool; the sweeper cleared the floor; in " + farmed + " ticks");
+			Kit.said("the tree farm cut, stored and replanted; the shearer sheared and stored the wool; the sweeper cleared the floor; the wheat farm cut and replanted only the grown wheat; in " + farmed + " ticks");
 
 			// Chest to chest: one stack for each time the lever goes on. After the farms: a when starts on the lever
 			// going on, and a golem new to the world rests a few seconds before it first works, so this one has long seen
@@ -109,13 +115,14 @@ public final class Examples implements FabricClientGameTest {
 				check(failed.isEmpty(), "examples failed a step: " + failed);
 				return null;
 			});
-			Kit.said("all five examples idled without a step failing");
+			Kit.said("all six examples idled without a step failing");
 		});
 		Kit.passed("Examples");
 	}
 
 	private record Scenes(Map<String, CopperGolem> golems, BlockPos lever, BlockPos toChest, BlockPos dirt, BlockPos axeBarrel,
-		BlockPos logChest, BlockPos shearsBarrel, BlockPos woolChest, BlockPos floorChest, BlockPos lamp) {}
+		BlockPos logChest, BlockPos shearsBarrel, BlockPos woolChest, BlockPos floorChest, BlockPos lamp, BlockPos wheatChest, List<BlockPos> ripe,
+		List<BlockPos> young) {}
 
 	private static Scenes build(ServerLevel level, Smoke.Session session) {
 		BlockPos origin = session.player().blockPosition();
@@ -177,7 +184,25 @@ public final class Examples implements FabricClientGameTest {
 		lever(level, lamp);
 		golems.put("lamplighter", golem(level, session, e, "lamplighter"));
 
-		return new Scenes(golems, lever, toChest, dirt, axeBarrel, logChest, shearsBarrel, woolChest, floorChest, lamp);
+		// A field five across round its chest, as its notes say: two crops grown, one at a far corner, the rest young.
+		BlockPos f = Kit.yard(level, origin.offset(-40, 0, 40), 6, 4);
+		BlockPos wheatChest = f;
+		Kit.chest(level, wheatChest);
+		List<BlockPos> ripe = List.of(f.offset(2, 0, 2), f.offset(-1, 0, 0));
+		List<BlockPos> young = new ArrayList<>();
+		for (int dx = -2; dx <= 2; dx++) {
+			for (int dz = -2; dz <= 2; dz++) {
+				if (dx == 0 && dz == 0) continue;
+				BlockPos crop = f.offset(dx, 0, dz);
+				level.setBlockAndUpdate(crop.below(), Blocks.FARMLAND.defaultBlockState());
+				boolean grown = ripe.contains(crop);
+				level.setBlockAndUpdate(crop, ((CropBlock) Blocks.WHEAT).getStateForAge(grown ? 7 : 2));
+				if (!grown) young.add(crop);
+			}
+		}
+		golems.put("wheat-farm", golem(level, session, f.offset(-4, 0, 0), "wheat-farm"));
+
+		return new Scenes(golems, lever, toChest, dirt, axeBarrel, logChest, shearsBarrel, woolChest, floorChest, lamp, wheatChest, ripe, young);
 	}
 
 	private static CopperGolem golem(ServerLevel level, Smoke.Session session, BlockPos at, String example) {
@@ -254,7 +279,9 @@ public final class Examples implements FabricClientGameTest {
 				.append(lying(level, scenes.shearsBarrel.offset(3, 0, 2))).append(", by the floor chest ").append(lying(level, scenes.floorChest));
 			out.append("\n  log chest ").append(contents(Kit.containerAt(level, scenes.logChest))).append(", wool chest ")
 				.append(contents(Kit.containerAt(level, scenes.woolChest))).append(", floor chest ").append(contents(Kit.containerAt(level, scenes.floorChest)))
-				.append(", sapling ").append(level.getBlockState(scenes.dirt.above()).getBlock());
+				.append(", sapling ").append(level.getBlockState(scenes.dirt.above()).getBlock())
+				.append("\n  wheat chest ").append(contents(Kit.containerAt(level, scenes.wheatChest))).append(", by it ").append(lying(level, scenes.wheatChest))
+				.append(", ripe spots ").append(scenes.ripe.stream().map(crop -> level.getBlockState(crop).toString()).toList());
 			return out.toString();
 		});
 	}

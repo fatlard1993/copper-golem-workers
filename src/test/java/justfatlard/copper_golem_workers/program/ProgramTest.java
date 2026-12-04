@@ -37,6 +37,18 @@ class ProgramTest {
 	}
 
 	@Test
+	void aNearestPlaceCanAskForAGrownCrop() {
+		Program.Parsed parsed = Program.parse("break nearest grown wheat\nif nearest grown #crops is wheat\nend\nput any into nearest chest");
+		assertTrue(parsed.ok(), parsed.problems().toString());
+		assertEquals(new Step.Break(new Target.Nearest(new BlockMatch("minecraft:wheat", false), true)), parsed.program().steps().get(0));
+		assertEquals(new Target.Nearest(new BlockMatch("minecraft:chest", false), false), ((Step.Put) parsed.program().steps().get(3)).into());
+		assertEquals("break nearest grown wheat\nif nearest grown #crops is wheat\nend\nput any into nearest chest\n", parsed.program().print());
+		for (String bad : new String[] {"break nearest ripe wheat", "break nearest grown", "break grown wheat", "use on nearest grown sheep"}) {
+			assertFalse(Program.parse(bad).ok(), bad);
+		}
+	}
+
+	@Test
 	void pressAndFlipStillReadAsUse() {
 		assertEquals("use nearest #buttons\nuse 1 2 3\n", Program.parse("press nearest #buttons\nflip 1 2 3").program().print());
 	}

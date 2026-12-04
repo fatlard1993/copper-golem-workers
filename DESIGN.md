@@ -59,7 +59,10 @@ only unlocked and public things.
   being picked up), wait, and built-ins such as
   sort.
 - **Targets**: an exact position, or the nearest block matching a block id or
-  tag. Every block match anywhere takes an id or a tag.
+  tag. Every block match anywhere takes an id or a tag. `nearest grown <crop>`
+  narrows the nearest to a crop at its last age, the same test as `is grown`:
+  a field ripens unevenly, and `break nearest wheat` would cut whatever wheat
+  was closest. A word in the place, not block states, which nobody types.
 - **Generalized when recorded**: "took 16 cobblestone from slot 3" is "take
   cobblestone".
 - **Failure**: a step that cannot be done abandons the run; the golem goes

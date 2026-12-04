@@ -730,8 +730,9 @@ final class Runner {
 				yield level.isLoaded(pos) && fits.test(pos) ? pos : null;
 			}
 			case Target.Nearest nearest -> {
-				Predicate<BlockState> block = blockMatcher(nearest.block());
-				if (block == null) yield null;
+				Predicate<BlockState> matcher = blockMatcher(nearest.block());
+				if (matcher == null) yield null;
+				Predicate<BlockState> block = nearest.grown() ? matcher.and(Runner::grown) : matcher;
 				BlockPos center = golem.blockPosition();
 				BlockPos best = null;
 				double bestDistance = Double.MAX_VALUE;

@@ -60,9 +60,9 @@ sort
 | `wait <ticks>` | Stands still |
 | `sort` | Files what it holds, as a sorting golem would |
 
-An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. For taking and putting, nearest means the nearest container that can do it. Bare names are Minecraft's.
+An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. `nearest grown wheat` is the nearest of a crop at its last age, ready to cut. For taking and putting, nearest means the nearest container that can do it. Bare names are Minecraft's.
 
-Five worked programs are under [Example Programs](#example-programs).
+Six worked programs are under [Example Programs](#example-programs).
 
 ### Repeats and Choices
 
@@ -230,6 +230,33 @@ take shears from nearest barrel; use on nearest sheep; put shears into nearest b
 ```
 
 Keep the pen small, three blocks of grass across, with the barrel and chest at its edge: the golem gathers wool lying within three blocks of the grass nearest it.
+
+### Wheat Farm
+
+When some wheat is grown: that wheat cut, the wheat into the chest, a seed planted back where it grew and the rest of the seeds put away. Wheat still growing is left alone.
+
+```
+if nearest wheat is grown
+  break nearest grown wheat
+  put any into nearest chest
+  pick up wheat_seeds near nearest farmland
+  if holding wheat_seeds
+    place on nearest farmland
+  end
+  if holding any
+    put any into nearest chest
+  end
+end
+wait 100
+```
+
+To paste:
+
+```
+if nearest wheat is grown; break nearest grown wheat; put any into nearest chest; pick up wheat_seeds near nearest farmland; if holding wheat_seeds; place on nearest farmland; end; if holding any; put any into nearest chest; end; end; wait 100
+```
+
+Put the chest in the middle of a field five blocks across, with water within four blocks of the farmland: the golem gathers seeds lying within three blocks of the farmland nearest it, and from beside the chest that is the whole field. Any crop with an age works the same way: carrots, potatoes, beetroot, nether wart.
 
 ### Floor Sweeper
 
