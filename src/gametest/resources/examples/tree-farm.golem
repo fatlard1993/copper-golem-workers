@@ -1,0 +1,21 @@
+if nearest #logs is #logs
+  take #axes from nearest barrel
+  repeat 8
+    if nearest #logs is #logs
+      break nearest #logs
+    end
+  end
+  put #axes into nearest barrel
+  pick up #logs near nearest #dirt
+  if holding #logs
+    put any into nearest chest
+  end
+end
+pick up #saplings near nearest #dirt
+if holding #saplings
+  place on nearest #dirt
+end
+if holding any
+  put any into nearest chest
+end
+wait 200

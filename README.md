@@ -62,34 +62,7 @@ sort
 
 An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. For taking and putting, nearest means the nearest container that can do it. Bare names are Minecraft's.
 
-A tree farm:
-
-```
-repeat 8
-  if nearest #logs is #logs
-    break nearest #logs
-    put any into nearest chest
-  end
-end
-pick up #saplings near nearest #dirt
-if holding #saplings
-  place on nearest #dirt
-end
-```
-
-(A tree turns the grass under it to dirt, and `#dirt` takes either.)
-
-Taking an axe first cuts far faster; the logs then drop beside the trunk, to pick up once the axe is put back. A golem reaches three blocks up from where it stands, and cuts one log at a time: a taller trunk keeps its top. Build its farm for its reach, with somewhere to stand higher beside each trunk or trees kept short.
-
-A sheep shearer:
-
-```
-take shears from nearest chest
-use on nearest sheep
-put shears into nearest chest
-pick up #wool near nearest grass_block
-put any into nearest barrel
-```
+Five worked programs are under [Example Programs](#example-programs).
 
 ### Repeats and Choices
 
@@ -179,6 +152,126 @@ Steps are written down by exact position; change one to `nearest` to make it fin
 Without the screen: `/golem share <player> <name>` offers one of yours to a player, `/golem share server <name>` puts it on the server, and `/golem shelf` lists what is there. `/golem shelf use <name>` gives one to the golem you look at, `/golem shelf copy <name>` keeps a copy among yours, and `/golem shelf remove <name>` takes yours off.
 
 A program written by exact position works where those blocks are; one that says `nearest` works anywhere.
+## Example Programs
+
+The mod's tests run each of these exactly as written here, in a world built for it: doing its job, then idling without a step failing. They say `nearest` throughout, so they work wherever the blocks they name are within 16 blocks of the golem. The game's text boxes take one line, so under each is the same program on one line, steps between `;`, to copy and paste into a line of a program's Text view.
+
+### Chest to Chest on a Lever
+
+Moves one stack from a barrel into a chest each time the lever is switched on. A daylight sensor, an observer or a pressure plate does as well as a lever.
+
+```
+when powered nearest lever
+take any from nearest barrel
+put any into nearest chest
+```
+
+To paste:
+
+```
+when powered nearest lever; take any from nearest barrel; put any into nearest chest
+```
+
+### Tree Farm
+
+When there is a tree: an axe from the barrel, every log in reach cut, the axe put back, and the logs into the chest. Then the saplings lying about are picked up, one planted and the rest put in the chest.
+
+```
+if nearest #logs is #logs
+  take #axes from nearest barrel
+  repeat 8
+    if nearest #logs is #logs
+      break nearest #logs
+    end
+  end
+  put #axes into nearest barrel
+  pick up #logs near nearest #dirt
+  if holding #logs
+    put any into nearest chest
+  end
+end
+pick up #saplings near nearest #dirt
+if holding #saplings
+  place on nearest #dirt
+end
+if holding any
+  put any into nearest chest
+end
+wait 200
+```
+
+To paste:
+
+```
+if nearest #logs is #logs; take #axes from nearest barrel; repeat 8; if nearest #logs is #logs; break nearest #logs; end; end; put #axes into nearest barrel; pick up #logs near nearest #dirt; if holding #logs; put any into nearest chest; end; end; pick up #saplings near nearest #dirt; if holding #saplings; place on nearest #dirt; end; if holding any; put any into nearest chest; end; wait 200
+```
+
+Stand each tree on dirt or grass in a floor of anything else, with the barrel and chest beside them: the golem gathers what lies within three blocks of the dirt nearest it. It reaches three blocks up from where it stands and cuts one log at a time, so a taller trunk keeps its top. Build somewhere higher to stand beside each trunk, or keep the trees short.
+
+### Sheep Shearer
+
+Shears from the barrel, the nearest unshorn sheep sheared, the shears put back and the wool gathered into the chest. With every sheep shorn it waits for them to eat grass and grow wool again.
+
+```
+take shears from nearest barrel
+use on nearest sheep
+put shears into nearest barrel
+pick up #wool near nearest grass_block
+if holding any
+  put any into nearest chest
+end
+wait 200
+```
+
+To paste:
+
+```
+take shears from nearest barrel; use on nearest sheep; put shears into nearest barrel; pick up #wool near nearest grass_block; if holding any; put any into nearest chest; end; wait 200
+```
+
+Keep the pen small, three blocks of grass across, with the barrel and chest at its edge: the golem gathers wool lying within three blocks of the grass nearest it.
+
+### Floor Sweeper
+
+Whatever lies on the floor within three blocks of a chest goes into it: under a mob farm, or by a door where players drop things.
+
+```
+pick up any near nearest chest
+if holding any
+  put any into nearest chest
+end
+wait 40
+```
+
+To paste:
+
+```
+pick up any near nearest chest; if holding any; put any into nearest chest; end; wait 40
+```
+
+### Lamplighter
+
+The lever on at night and off by day, for lamps, a door or a gate.
+
+```
+if night
+  if not powered nearest lever
+    use nearest lever
+  end
+else
+  if powered nearest lever
+    use nearest lever
+  end
+end
+wait 100
+```
+
+To paste:
+
+```
+if night; if not powered nearest lever; use nearest lever; end; else; if powered nearest lever; use nearest lever; end; end; wait 100
+```
+
 
 ## Installing
 
