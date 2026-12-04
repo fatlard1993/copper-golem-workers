@@ -68,6 +68,12 @@ public final class Hands {
 	public static boolean canGetTo(ServerLevel level, CopperGolem golem, BlockPos pos, BlockState state) {
 		if (inReach(level, pos, state, golem.getBoundingBox())) return true;
 		Path path = golem.getNavigation().createPath(pos, 1);
+		// Asked again for a place it was just asked for, the navigation answers with the path the golem is
+		// walking, which may go somewhere else: stopped, it works the way out afresh.
+		if (path != null && !pos.equals(path.getTarget())) {
+			golem.getNavigation().stop();
+			path = golem.getNavigation().createPath(pos, 1);
+		}
 		if (path == null) return false;
 		Node end = path.getEndNode();
 		if (end == null) return false;
