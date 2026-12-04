@@ -56,7 +56,9 @@ only unlocked and public things.
   pickaxe breaks, at its tier and speed), place, place on (the room on top of
   a block: a sapling on grass), pick up (items on the ground, walked to,
   and waited beside while just dropped; never ones the game keeps from
-  being picked up), wait, and built-ins such as
+  being picked up; anywhere in reach, or with near only around a place,
+  since tying it to a block made every farm's layout serve the step), wait,
+  and built-ins such as
   sort.
 - **Targets**: an exact position, or the nearest block matching a block id or
   tag. Every block match anywhere takes an id or a tag. `nearest grown <crop>`

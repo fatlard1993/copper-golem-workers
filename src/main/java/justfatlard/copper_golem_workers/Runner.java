@@ -452,7 +452,11 @@ final class Runner {
 	 * picked up, whose delay is all but forever, are left alone.
 	 */
 	private List<ItemEntity> lying(ServerLevel level, BlockPos pos, ItemMatch item) {
-		return level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(ITEMS_AROUND),
+		return this.lying(level, new AABB(pos).inflate(ITEMS_AROUND), item);
+	}
+
+	private List<ItemEntity> lying(ServerLevel level, AABB around, ItemMatch item) {
+		return level.getEntitiesOfClass(ItemEntity.class, around,
 			lying -> lying.isAlive() && ((justfatlard.copper_golem_workers.mixin.ItemEntityAccessor) lying).copperGolemWorkers$pickupDelay() <= SETTLING
 				&& this.matches(item, lying.getItem()));
 	}
@@ -465,9 +469,9 @@ final class Runner {
 	 * is left or the hand takes no more. Nothing there is nothing to do: the step is done, so a loop can
 	 * gather whatever happens to have fallen.
 	 */
-	private void pickUp(ServerLevel level, CopperGolem golem, ItemMatch item, Target near) {
+	private void pickUp(ServerLevel level, CopperGolem golem, ItemMatch item, @Nullable Target near) {
 		if (this.phase == Phase.FIND) {
-			BlockPos around = this.findWhere(level, golem, near, pos -> !this.lying(level, pos, item).isEmpty());
+			BlockPos around = near == null ? golem.blockPosition() : this.findWhere(level, golem, near, pos -> !this.lying(level, pos, item).isEmpty());
 			if (around == null) {
 				this.next();
 				return;
@@ -477,7 +481,9 @@ final class Runner {
 			this.ticks = 0;
 		}
 		ItemStack held = golem.getMainHandItem();
-		List<ItemEntity> fits = this.lying(level, this.at, item).stream()
+		// With no place, as far as nearest looks, around where it stood when the step began.
+		AABB box = near == null ? new AABB(this.at).inflate(NEAREST_ACROSS, NEAREST_UP, NEAREST_ACROSS) : new AABB(this.at).inflate(ITEMS_AROUND);
+		List<ItemEntity> fits = this.lying(level, box, item).stream()
 			.filter(lying -> held.isEmpty() || ItemStack.isSameItemSameComponents(held, lying.getItem()) && held.getCount() < held.getMaxStackSize())
 			.toList();
 		if (fits.isEmpty()) {

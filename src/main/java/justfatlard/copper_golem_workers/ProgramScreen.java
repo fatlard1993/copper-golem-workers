@@ -434,7 +434,7 @@ public final class ProgramScreen {
 		return switch (verb) {
 			case "when", "while" -> "Say when it runs: " + verb + " a block is powered";
 			case "use on" -> "Use what it holds on the nearest creature of a kind: shears on a sheep, a bucket on a cow";
-			case "pick up" -> "Walk to items lying around a place and pick them up, as many as its hand holds";
+			case "pick up" -> "Walk to items lying in reach, or around a place if one is given, and pick them up, as many as its hand holds";
 			case "place on" -> "Place what it holds on top of a block, where there is room: a sapling on grass";
 			case "repeat" -> "Run the steps between this and its end a number of times";
 			case "if" -> "Run the steps between this and its else or end only when something holds: a block is or has something, is grown, full or empty, powered, someone is near, day, raining, hurt; or not";

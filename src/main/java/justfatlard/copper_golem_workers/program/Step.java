@@ -55,10 +55,11 @@ public sealed interface Step {
 	}
 
 	/** Pick up matching items lying around a place, as many as its hand holds. */
-	record PickUp(ItemMatch item, Target near) implements Step {
+	/** Items lying around a place, or with no place anywhere in the golem's reach. */
+	record PickUp(ItemMatch item, @org.jspecify.annotations.Nullable Target near) implements Step {
 		@Override
 		public String toString() {
-			return "pick up " + this.item + " near " + this.near;
+			return "pick up " + this.item + (this.near == null ? "" : " near " + this.near);
 		}
 	}
 

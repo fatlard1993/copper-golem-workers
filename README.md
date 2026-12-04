@@ -49,7 +49,8 @@ sort
 |---|---|
 | `take <item> from <where>` | Takes a whole stack from a container. Needs an empty hand |
 | `put <item> into <where>` | Puts what it holds into a container |
-| `pick up <item> near <where>` | Walks to items lying on the ground around a place and picks them up, as many as its hand holds. Ones just dropped, wool a moment off a sheep, it waits beside until they may be picked up. With none there, it goes straight on |
+| `pick up <item>` | Walks to items lying on the ground within its reach and picks them up, nearest first, as many as its hand holds. Ones just dropped, wool a moment off a sheep, it waits beside until they may be picked up. With none there, it goes straight on |
+| `pick up <item> near <where>` | The same, only items lying within three blocks of a place: `pick up any near nearest chest` |
 | `throw toward <where>` | Throws the whole stack it holds to land there: into a hopper, onto a farm, at your feet |
 | `use <where>` | Uses a block as your hand would: presses a button, flips a lever. Holding a tool, uses it on it: a hoe tills, an axe strips, bone meal grows. Programs that say `press` or `flip` still read |
 | `use on nearest <mob>` | Walks to the nearest of a kind (an id like `sheep`, or a `#tag`) what it holds would do something to, and uses it on it: shears on a sheep, a bucket on a cow. With none near, every sheep shorn, it goes straight on |
@@ -185,12 +186,12 @@ if nearest #logs is #logs
     end
   end
   put #axes into nearest barrel
-  pick up #logs near nearest #dirt
+  pick up #logs
   if holding #logs
     put any into nearest chest
   end
 end
-pick up #saplings near nearest #dirt
+pick up #saplings
 if holding #saplings
   place on nearest #dirt
 end
@@ -203,10 +204,10 @@ wait 200
 To paste:
 
 ```
-if nearest #logs is #logs; take #axes from nearest barrel; repeat 8; if nearest #logs is #logs; break nearest #logs; end; end; put #axes into nearest barrel; pick up #logs near nearest #dirt; if holding #logs; put any into nearest chest; end; end; pick up #saplings near nearest #dirt; if holding #saplings; place on nearest #dirt; end; if holding any; put any into nearest chest; end; wait 200
+if nearest #logs is #logs; take #axes from nearest barrel; repeat 8; if nearest #logs is #logs; break nearest #logs; end; end; put #axes into nearest barrel; pick up #logs; if holding #logs; put any into nearest chest; end; end; pick up #saplings; if holding #saplings; place on nearest #dirt; end; if holding any; put any into nearest chest; end; wait 200
 ```
 
-Stand each tree on dirt or grass in a floor of anything else, with the barrel and chest beside them: the golem gathers what lies within three blocks of the dirt nearest it. It reaches three blocks up from where it stands and cuts one log at a time, so a taller trunk keeps its top. Build somewhere higher to stand beside each trunk, or keep the trees short.
+It plants on the nearest open dirt or grass. It reaches three blocks up from where it stands, so a taller trunk keeps its top: keep the trees short, or give it somewhere higher to stand.
 
 ### Sheep Shearer
 
@@ -216,7 +217,7 @@ Shears from the barrel, the nearest unshorn sheep sheared, the shears put back a
 take shears from nearest barrel
 use on nearest sheep
 put shears into nearest barrel
-pick up #wool near nearest grass_block
+pick up #wool
 if holding any
   put any into nearest chest
 end
@@ -226,10 +227,8 @@ wait 200
 To paste:
 
 ```
-take shears from nearest barrel; use on nearest sheep; put shears into nearest barrel; pick up #wool near nearest grass_block; if holding any; put any into nearest chest; end; wait 200
+take shears from nearest barrel; use on nearest sheep; put shears into nearest barrel; pick up #wool; if holding any; put any into nearest chest; end; wait 200
 ```
-
-Keep the pen small, three blocks of grass across, with the barrel and chest at its edge: the golem gathers wool lying within three blocks of the grass nearest it.
 
 ### Wheat Farm
 
@@ -239,7 +238,7 @@ When some wheat is grown: that wheat cut, the wheat into the chest, a seed plant
 if nearest wheat is grown
   break nearest grown wheat
   put any into nearest chest
-  pick up wheat_seeds near nearest farmland
+  pick up wheat_seeds
   if holding wheat_seeds
     place on nearest farmland
   end
@@ -253,10 +252,10 @@ wait 100
 To paste:
 
 ```
-if nearest wheat is grown; break nearest grown wheat; put any into nearest chest; pick up wheat_seeds near nearest farmland; if holding wheat_seeds; place on nearest farmland; end; if holding any; put any into nearest chest; end; end; wait 100
+if nearest wheat is grown; break nearest grown wheat; put any into nearest chest; pick up wheat_seeds; if holding wheat_seeds; place on nearest farmland; end; if holding any; put any into nearest chest; end; end; wait 100
 ```
 
-Put the chest in the middle of a field five blocks across, with water within four blocks of the farmland: the golem gathers seeds lying within three blocks of the farmland nearest it, and from beside the chest that is the whole field. Any crop with an age works the same way: carrots, potatoes, beetroot, nether wart.
+Any crop with an age works the same way: carrots, potatoes, beetroot, nether wart.
 
 ### Floor Sweeper
 

@@ -75,4 +75,15 @@ class DraftTest {
 		assertTrue(pasted.parse().ok());
 		assertEquals(new Draft(text).text(), new Draft(line).text());
 	}
+
+	@Test
+	void pickUpsPlaceEmptiedLeavesNoNear() {
+		Draft draft = new Draft("pick up #wool near nearest grass_block\npick up #logs");
+		assertEquals(List.of("#logs", ""), Draft.shape(draft.lines().get(1)).fields());
+		draft.setField(0, 1, "");
+		assertEquals("pick up #wool", draft.lines().get(0));
+		draft.setField(1, 1, "nearest chest");
+		assertEquals("pick up #logs near nearest chest", draft.lines().get(1));
+		assertTrue(draft.parse().ok());
+	}
 }

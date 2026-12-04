@@ -155,18 +155,18 @@ public final class Examples implements FabricClientGameTest {
 		}
 		golems.put("tree-farm", golem(level, session, b, "tree-farm"));
 
-		// A pen three blocks of grass across, the barrel and the chest at its edge.
+		// A pen five blocks of grass across, the sheep off to one side of it.
 		BlockPos c = Kit.yard(level, origin.offset(0, 0, 40), 6, 4);
 		BlockPos pen = c.offset(3, 0, 0);
-		for (int dx = -1; dx <= 1; dx++) {
-			for (int dz = -1; dz <= 1; dz++) level.setBlockAndUpdate(pen.offset(dx, -1, dz), Blocks.GRASS_BLOCK.defaultBlockState());
+		for (int dx = -2; dx <= 2; dx++) {
+			for (int dz = -2; dz <= 2; dz++) level.setBlockAndUpdate(pen.offset(dx, -1, dz), Blocks.GRASS_BLOCK.defaultBlockState());
 		}
 		BlockPos shearsBarrel = pen.offset(-3, 0, -2);
 		barrel(level, shearsBarrel, new ItemStack(Items.SHEARS));
 		BlockPos woolChest = pen.offset(-3, 0, 2);
 		Kit.chest(level, woolChest);
 		Sheep sheep = EntityTypes.SHEEP.create(level, EntitySpawnReason.COMMAND);
-		sheep.snapTo(pen.getX() + 0.5, pen.getY(), pen.getZ() + 0.5, 0F, 0F);
+		sheep.snapTo(pen.getX() + 1.5, pen.getY(), pen.getZ() + 1.5, 0F, 0F);
 		// Kept in its pen by having no speed, not by having no AI: a mob without AI is never pushed out of the way.
 		sheep.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
 		level.addFreshEntity(sheep);
@@ -184,15 +184,14 @@ public final class Examples implements FabricClientGameTest {
 		lever(level, lamp);
 		golems.put("lamplighter", golem(level, session, e, "lamplighter"));
 
-		// A field five across round its chest, as its notes say: two crops grown, one at a far corner, the rest young.
+		// A field five across with its chest off to one side: two crops grown, one at the far corner, the rest young.
 		BlockPos f = Kit.yard(level, origin.offset(-40, 0, 40), 6, 4);
-		BlockPos wheatChest = f;
+		BlockPos wheatChest = f.offset(-5, 0, -3);
 		Kit.chest(level, wheatChest);
 		List<BlockPos> ripe = List.of(f.offset(2, 0, 2), f.offset(-1, 0, 0));
 		List<BlockPos> young = new ArrayList<>();
 		for (int dx = -2; dx <= 2; dx++) {
 			for (int dz = -2; dz <= 2; dz++) {
-				if (dx == 0 && dz == 0) continue;
 				BlockPos crop = f.offset(dx, 0, dz);
 				level.setBlockAndUpdate(crop.below(), Blocks.FARMLAND.defaultBlockState());
 				boolean grown = ripe.contains(crop);
@@ -200,7 +199,7 @@ public final class Examples implements FabricClientGameTest {
 				if (!grown) young.add(crop);
 			}
 		}
-		golems.put("wheat-farm", golem(level, session, f.offset(-4, 0, 0), "wheat-farm"));
+		golems.put("wheat-farm", golem(level, session, f.offset(-5, 0, 1), "wheat-farm"));
 
 		return new Scenes(golems, lever, toChest, dirt, axeBarrel, logChest, shearsBarrel, woolChest, floorChest, lamp, wheatChest, ripe, young);
 	}
