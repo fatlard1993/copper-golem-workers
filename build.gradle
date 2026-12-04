@@ -45,12 +45,11 @@ def siblingJar = { String path, boolean compiledAgainst ->
 }
 
 dependencies {
-	// Optional: a golem keeps to its owner's chest and door locks, and glue, where these are installed.
-	// Compile-only and never bundled; the tests run with them so the locks are tested for real.
+	// Each registers its own locks with Pandorical, which a golem's work asks; nothing here names them
+	// outside the tests, which run with them so the locks are tested for real.
 	for (String sibling : ["../chest-utils/gradle.properties", "../moredoor/gradle.properties", "../kragle/gradle.properties"]) {
 		def jar = siblingJar(sibling, true)
 		if (jar != null) {
-			compileOnly files(jar)
 			gametestCompileOnly files(jar)
 			gametestRuntimeOnly files(jar)
 		}

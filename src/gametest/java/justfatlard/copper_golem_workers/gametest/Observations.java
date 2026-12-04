@@ -5,7 +5,7 @@ import java.util.List;
 
 import justfatlard.copper_golem_workers.Owners;
 import justfatlard.copper_golem_workers.Programs;
-import justfatlard.copper_golem_workers.program.Program;
+import justfatlard.pandorical.program.Program;
 import justfatlard.pandorical.gametest.Smoke;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;

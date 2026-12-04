@@ -8,7 +8,6 @@
 		"CopperGolemAiMixin",
 		"CopperGolemMixin",
 		"DoorBlockMixin",
-		"ItemEntityAccessor",
 		"ServerPlayerMixin"
 	],
 	"injectors": {

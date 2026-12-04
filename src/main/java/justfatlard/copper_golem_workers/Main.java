@@ -35,7 +35,6 @@ public class Main implements ModInitializer {
 		Owners.register();
 		ServerLifecycleEvents.SERVER_STARTED.register(Likeness::rebuild);
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> Likeness.rebuild(server));
-		Access.register();
 		GolemCommand.register();
 		Possession.register();
 		ProgramScreen.register();

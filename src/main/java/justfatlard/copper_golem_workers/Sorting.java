@@ -1,5 +1,7 @@
 package justfatlard.copper_golem_workers;
 
+import justfatlard.pandorical.program.Runner;
+import justfatlard.pandorical.work.Containers;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -10,7 +12,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-import justfatlard.copper_golem_workers.program.Program;
+import justfatlard.pandorical.program.Program;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
@@ -80,7 +82,8 @@ public final class Sorting extends TransportItemsBetweenContainers {
 	private final Consumer<PathfinderMob> onTravelling;
 	private final Predicate<TransportItemTarget> othersAtIt;
 
-	private final Runner runner;
+	/** Made on the first tick, which is when the golem it drives is known. */
+	private @Nullable Runner runner;
 	private @Nullable Target target;
 	private @Nullable ContainerInteractionState showing;
 	private int openTicks;
@@ -98,7 +101,6 @@ public final class Sorting extends TransportItemsBetweenContainers {
 		this.animations = animations;
 		this.onTravelling = onTravelling;
 		this.othersAtIt = othersAtIt;
-		this.runner = new Runner(speed, animations, this);
 	}
 
 	@Override
@@ -120,7 +122,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 	@Override
 	protected void stop(ServerLevel level, PathfinderMob body, long timestamp) {
 		this.letGo(body);
-		this.runner.stop((CopperGolem) body);
+		if (this.runner != null) this.runner.stop();
 		if (body.getNavigation() instanceof GroundPathNavigation navigation) navigation.setCanPathToTargetsBelowSurface(false);
 	}
 
@@ -137,14 +139,15 @@ public final class Sorting extends TransportItemsBetweenContainers {
 		if (golem.tickCount % 100 == 0) Programs.refresh(golem);
 		Program program = Programs.programOf(golem);
 		if (program != null) {
-			if (!this.runner.isSorting()) {
+			if (this.runner == null) this.runner = new Runner(new GolemWorker(golem, this.speed, this.animations, this));
+			if (!this.runner.awaitsWorker()) {
 				if (this.target != null) this.letGo(body);
-				this.runner.tick(level, golem, program);
+				this.runner.tick(level, program);
 				return;
 			}
 			if (golem.getMainHandItem().isEmpty()) {
 				this.letGo(body);
-				this.runner.sorted();
+				this.runner.stepDone();
 				return;
 			}
 		}
@@ -152,7 +155,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 		if (this.target == null) {
 			this.target = this.choose(level, golem, now);
 			if (this.target == null) {
-				if (program != null) this.runner.sortFailed(level, golem);
+				if (program != null && this.runner != null) this.runner.stepFailed(level, "there was nowhere to sort what it held");
 				else body.getBrain().setMemory(MemoryModuleType.TRANSPORT_ITEMS_COOLDOWN_TICKS, COOLDOWN);
 				return;
 			}

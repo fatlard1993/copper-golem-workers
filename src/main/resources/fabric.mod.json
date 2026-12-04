@@ -27,8 +27,13 @@
 		"fabricloader": ">=${loaderVersion}",
 		"minecraft": "${minecraftDependency}",
 		"java": ">=25",
-		"pandorical": ">=15.13.0",
+		"pandorical": ">=15.43.0",
 		"fabric-api": "${fabricApiVersion}"
+	},
+	"breaks": {
+		"chest-utils": "<1.1.9",
+		"moredoor-justfatlard": "<1.0.16",
+		"kragle": "<1.0.7"
 	},
 	"suggests": {
 		"chest-utils": "*",

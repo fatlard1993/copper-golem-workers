@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-import justfatlard.copper_golem_workers.program.Draft;
+import justfatlard.pandorical.program.Draft;
 import justfatlard.pandorical.api.Capabilities;
 import justfatlard.pandorical.api.NoticeApi;
 import justfatlard.pandorical.api.PandoricalApi;
