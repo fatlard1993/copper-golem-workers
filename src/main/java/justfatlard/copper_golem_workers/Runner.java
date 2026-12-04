@@ -795,7 +795,7 @@ final class Runner {
 		BlockPos pos = switch (target) {
 			case Target.At at -> new BlockPos(at.x(), at.y(), at.z());
 			case Target.Nearest nearest -> {
-				if (level.getGameTime() - this.triggerFound >= REFIND_TRIGGER) {
+				if (level.getGameTime() >= this.triggerFound + REFIND_TRIGGER) {
 					this.triggerAt = this.find(level, golem, target, state -> true, null);
 					this.triggerFound = level.getGameTime();
 				}
