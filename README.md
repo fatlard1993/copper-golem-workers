@@ -65,7 +65,7 @@ An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a 
 
 Nearest means the nearest the golem can get to. A chest behind a shut fence gate or iron door is not there for it, so a gate is a switch: open it and the golem works what is behind it, shut it and the golem goes on to the next nearest. A golem opens wooden doors as it walks, so a wooden door shuts it out only when it is locked against the golem's owner. As with any mob, a block standing beside the fence is a step to climb over by, and a block within arm's reach over the fence is still in reach, as it would be for you. The block a `when` or `while` line watches needs no way to it: a daylight sensor up on the roof works. It tries the twelve nearest of a kind for a way to them; past twelve shut away, it finds none. `use` opens and shuts a fence gate, a wooden door or a trapdoor, so a program can open its own way in and shut it after. For taking and putting, nearest means the nearest container that can do it. Bare names are Minecraft's.
 
-Seven worked programs are under [Example Programs](#example-programs).
+Eight worked programs are under [Example Programs](#example-programs).
 
 ### Repeats and Choices
 
@@ -86,12 +86,13 @@ end
 |---|---|
 | `<where> is <block>` | that block, or one of a `#tag`, is there: `1 2 3 is air`, `nearest farmland is #crops` |
 | `<where> is grown` | a crop, berry bush or wart there is at its last age |
+| `<where> is open` | a door, gate or trapdoor there is open |
 | `<where> is full` / `<where> is empty` | a container it may open there is full / empty |
 | `<where> has <item>` / `<where> has <count> <item>` | a container it may open there holds a match, or at least that many all told |
 | `holding <item>` / `holding <count> <item>` | what the golem holds matches, or at least that many; `holding any` is holding anything |
 | `powered <where>` | that block is powered, as a trigger reads it |
 | `power <where> above <n>` | its redstone strength beats n: a comparator's output, a wire's power, or what a comparator would read off a chest or barrel |
-| `player near` / `<name> near` / `<mob> near` | any player, that player, or a mob by id or `#tag` is within 8 blocks of the golem |
+| `player near` / `<name> near` / `<mob> near` | any player, that player, or a mob by id or `#tag` is within 8 blocks of the golem. Several between commas, `Alice,Bob near`, holds when any of them is |
 | `items near <where>` | items lie on the ground there |
 | `day` / `night` / `raining` | the time and the weather |
 | `hurt` | the golem is not at full health |
@@ -280,6 +281,31 @@ when powered nearest lever; use nearest #fence_gates; if nearest barrel has any;
 ```
 
 `use` opens a shut gate and shuts an open one, so the program opens and shuts it in turn.
+
+### Doorman
+
+Opens the door when Alice or Bob comes near, and shuts it once they have gone. Put your own guests' names in place of theirs, as many as you like between commas.
+
+```
+if nearest #doors is open
+  if not Alice,Bob near
+    use nearest #doors
+  end
+else
+  if Alice,Bob near
+    use nearest #doors
+  end
+end
+wait 10
+```
+
+To paste:
+
+```
+if nearest #doors is open; if not Alice,Bob near; use nearest #doors; end; else; if Alice,Bob near; use nearest #doors; end; end; wait 10
+```
+
+It sees players within eight blocks, walls or no walls, so stand it just inside. Lock the door with More Doors (`/doors lock`) and nobody else opens it by hand, while a golem opens its owner's locked door. Asking whether the door is open first means it never ends up the wrong way round, whoever else opens or shuts it. With [Kragle](https://github.com/fatlard1993/kragle) installed, glue the golem and nobody but you can hurt it; wax it so it does not weather into a statue.
 
 ### Floor Sweeper
 

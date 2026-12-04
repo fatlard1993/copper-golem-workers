@@ -120,10 +120,14 @@ only unlocked and public things.
   end as the program is read. Kept flat rather than nested so that a line is
   a row in the blocks view and a row in the text, and nesting is indentation.
   Conditions are asked on the spot, never walked to: what a block is, its
-  crop grown, a container full, empty or holding so many, power and its
-  strength, someone or some mob near, items on the ground, day, night,
-  rain, the golem's own health and copper. One form for all of them,
-  `<where> is|has ...`, so a new observation is a word, not new grammar. Not `while`: that word is the trigger's.
+  crop grown, a container full, empty or holding so many, a door or gate
+  open, power and its strength, someone or some mob near, items on the
+  ground, day, night, rain, the golem's own health and copper. One form for
+  all of them, `<where> is|has ...`, so a new observation is a word, not new
+  grammar. Not `while`: that word is the trigger's. `use` toggles a door, so
+  `is open` is what lets a program put one the way it wants it, whoever else
+  worked it last. `near` takes several names between commas, any of them, a
+  guest list, rather than an `or` for every condition.
 - Programs belong to players, not golems: a library on the player, up to
   16 of their own (a server setting, 1 to 32), any of them given to any
   golem they own. Sort is built in and first: readable and copyable,

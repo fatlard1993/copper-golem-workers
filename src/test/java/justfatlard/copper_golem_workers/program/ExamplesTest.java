@@ -24,7 +24,7 @@ class ExamplesTest {
 		try (Stream<Path> listed = Files.list(EXAMPLES)) {
 			files = listed.filter(file -> file.toString().endsWith(".golem")).sorted().toList();
 		}
-		assertEquals(7, files.size(), "examples: " + files);
+		assertEquals(8, files.size(), "examples: " + files);
 		for (Path file : files) {
 			String text = Files.readString(file);
 			Program.Parsed parsed = Program.parse(text);

@@ -233,6 +233,8 @@ final class Runner {
 			}
 			case Condition.IsState state -> switch (state.state()) {
 				case "grown" -> this.findWhere(level, golem, state.at(), pos -> grown(level.getBlockState(pos))) != null;
+				case "open" -> this.findWhere(level, golem, state.at(), pos -> level.getBlockState(pos).hasProperty(BlockStateProperties.OPEN)
+					&& level.getBlockState(pos).getValue(BlockStateProperties.OPEN)) != null;
 				case "full" -> this.find(level, golem, state.at(), any -> true, (container, pos) -> this.mayLook(level, golem, pos) && full(container)) != null;
 				default -> this.find(level, golem, state.at(), any -> true, (container, pos) -> this.mayLook(level, golem, pos) && container.isEmpty()) != null;
 			};
@@ -299,6 +301,11 @@ final class Runner {
 
 	/** Who a word means: any player, a mob's id or tag, or else a player of that name. */
 	private static java.util.function.Predicate<Entity> whoMatches(CopperGolem golem, String who) {
+		if (who.contains(",")) {
+			java.util.function.Predicate<Entity> any = entity -> false;
+			for (String one : who.split(",")) any = any.or(whoMatches(golem, one));
+			return any;
+		}
 		if (who.equals("player")) return entity -> entity instanceof Player player && !player.isSpectator();
 		boolean tag = who.startsWith("#");
 		Identifier id = Identifier.tryParse(tag ? who.substring(1) : who.contains(":") ? who : "minecraft:" + who);

@@ -1,0 +1,10 @@
+if nearest #doors is open
+  if not Alice,Bob near
+    use nearest #doors
+  end
+else
+  if Alice,Bob near
+    use nearest #doors
+  end
+end
+wait 10
