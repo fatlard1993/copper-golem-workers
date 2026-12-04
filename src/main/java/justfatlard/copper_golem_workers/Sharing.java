@@ -9,6 +9,7 @@ import justfatlard.pandorical.program.Draft;
 import justfatlard.pandorical.api.Capabilities;
 import justfatlard.pandorical.api.NoticeApi;
 import justfatlard.pandorical.api.PandoricalApi;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -38,6 +39,8 @@ public final class Sharing {
 			if (offer != null && "keep".equals(choice)) keep(player, offer);
 		});
 		PandoricalApi.notices().onExpiry(KIND, Sharing::take);
+		// An offer is for this world: singleplayer starts the next one in the same JVM.
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> OFFERS.clear());
 	}
 
 	/** Offers {@code to} a copy of the program, in their notices, or in chat on a client without them. */
