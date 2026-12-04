@@ -14,7 +14,7 @@
 			"Tools: a golem holding one, taken from a chest like anything else, breaks with it where it is better than a copper pickaxe (an axe on logs), uses it on a block with use <where> (a hoe tills), and on a creature with use on nearest <mob> (shears on a sheep).",
 			"The ◎ at the end of a step's place box points at a block for it: click the block, and the screen opens again with its position filled in.",
 			"Share, on the program screen: offer a copy to another player in their notices, put a program on the server for anyone to run or copy whenever they like, or copy it out of the game as one line of text, which pastes back into the text view.",
-			"press and flip are one step now, use <where>: it presses a button or flips a lever, whichever the block is. Programs that say press or flip still read.",
+			"press and flip are one step now, use <where>: it presses a button, flips a lever, or opens or shuts a fence gate, wooden door or trapdoor, whichever the block is; opening a gate while you are the golem records it. Programs that say press or flip still read.",
 			"repeat <times> ... end runs steps a number of times, and if <condition> ... else ... end runs them only when the condition holds: what a block is, a crop grown, a container full, empty or holding so many of something, how strong its power is, a player or mob near, items on the ground, day, night, rain, or the golem hurt or weathered; or not."
 		],
 		"1.0.0": [

@@ -29,6 +29,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 
@@ -95,6 +96,25 @@ public final class Examples implements FabricClientGameTest {
 			check(again > 0, "the lever going on again moved no second stack: " + report(session, scenes));
 			Kit.said("chest to chest moved a stack each time the lever went on");
 
+			// The fenced store: a stack out each time the lever goes on, the gate shut again after; with the barrel empty,
+			// the gate opened and shut with nothing to fetch.
+			for (int pulse = 1; pulse <= 3; pulse++) {
+				int want = Math.min(pulse, 2) * 16;
+				flip(session, scenes.storeLever, true);
+				int fetched = Kit.waitFor(session, 1200, () -> Kit.ask(session, server ->
+					total(Kit.containerAt(server.overworld(), scenes.storeChest)) == want
+						&& !server.overworld().getBlockState(scenes.storeGate).getValue(FenceGateBlock.OPEN)
+						&& Programs.lastFailure(scenes.golems.get("fenced-store")) == null));
+				if (pulse == 3) session.waitTicks(300);
+				int chest = Kit.ask(session, server -> total(Kit.containerAt(server.overworld(), scenes.storeChest)));
+				boolean open = Kit.ask(session, server -> server.overworld().getBlockState(scenes.storeGate).getValue(FenceGateBlock.OPEN));
+				check(fetched > 0 && chest == want && !open, "the fenced store's pulse " + pulse + " left the chest with " + chest + " of " + want
+					+ ", gate open " + open + ": " + report(session, scenes));
+				flip(session, scenes.storeLever, false);
+				session.waitTicks(20);
+			}
+			Kit.said("the fenced store opened its gate, fetched a stack and shut it, twice, and then found the barrel empty");
+
 			// The lamplighter, through a night and a day.
 			Kit.command(session, "time set midnight");
 			int lit = Kit.waitFor(session, 1200, () -> Kit.ask(session, server -> powered(server.overworld(), scenes.lamp)));
@@ -106,23 +126,25 @@ public final class Examples implements FabricClientGameTest {
 
 			// Idle, with nothing left to do: no step of any may fail.
 			session.waitTicks(600);
-			Kit.ask(session, server -> {
-				List<String> failed = new ArrayList<>();
+			List<String> failed = Kit.ask(session, server -> {
+				List<String> names = new ArrayList<>();
 				scenes.golems.forEach((name, golem) -> {
 					String failure = Programs.lastFailure(golem);
-					if (failure != null) failed.add(name + ": " + failure);
+					if (failure != null) names.add(name + ": " + failure);
 				});
-				check(failed.isEmpty(), "examples failed a step: " + failed);
-				return null;
+				return names;
 			});
-			Kit.said("all six examples idled without a step failing");
+			check(failed.isEmpty(), "examples failed a step: " + failed + report(session, scenes) + Kit.ask(session, server ->
+				"\n  sheep " + server.overworld().getEntitiesOfClass(Sheep.class, new net.minecraft.world.phys.AABB(scenes.woolChest).inflate(12)).stream()
+					.map(sheep -> sheep.position() + " sheared " + sheep.isSheared()).toList()));
+			Kit.said("all seven examples idled without a step failing");
 		});
 		Kit.passed("Examples");
 	}
 
 	private record Scenes(Map<String, CopperGolem> golems, BlockPos lever, BlockPos toChest, BlockPos dirt, BlockPos axeBarrel,
 		BlockPos logChest, BlockPos shearsBarrel, BlockPos woolChest, BlockPos floorChest, BlockPos lamp, BlockPos wheatChest, List<BlockPos> ripe,
-		List<BlockPos> young) {}
+		List<BlockPos> young, BlockPos storeLever, BlockPos storeChest, BlockPos storeGate, BlockPos storeBarrel) {}
 
 	private static Scenes build(ServerLevel level, Smoke.Session session) {
 		BlockPos origin = session.player().blockPosition();
@@ -201,7 +223,21 @@ public final class Examples implements FabricClientGameTest {
 		}
 		golems.put("wheat-farm", golem(level, session, f.offset(-5, 0, 1), "wheat-farm"));
 
-		return new Scenes(golems, lever, toChest, dirt, axeBarrel, logChest, shearsBarrel, woolChest, floorChest, lamp, wheatChest, ripe, young);
+		// A barrel in a fenced pen with its gate shut; the chest and lever off away from the fence, not steps over it.
+		BlockPos g = Kit.yard(level, origin.offset(40, 0, 40), 7, 4);
+		BlockPos storeBarrel = g.offset(3, 0, 0);
+		pen(level, storeBarrel);
+		BlockPos storeGate = storeBarrel.offset(-2, 0, 0);
+		level.setBlockAndUpdate(storeGate, Blocks.OAK_FENCE_GATE.defaultBlockState().setValue(FenceGateBlock.FACING, Direction.EAST));
+		barrel(level, storeBarrel, new ItemStack(Items.COBBLESTONE, 16), new ItemStack(Items.BRICK, 16));
+		BlockPos storeChest = g.offset(-4, 0, -3);
+		Kit.chest(level, storeChest);
+		BlockPos storeLever = g.offset(-4, 0, 3);
+		lever(level, storeLever);
+		golems.put("fenced-store", golem(level, session, g.offset(-2, 0, 0), "fenced-store"));
+
+		return new Scenes(golems, lever, toChest, dirt, axeBarrel, logChest, shearsBarrel, woolChest, floorChest, lamp, wheatChest, ripe, young,
+			storeLever, storeChest, storeGate, storeBarrel);
 	}
 
 	private static CopperGolem golem(ServerLevel level, Smoke.Session session, BlockPos at, String example) {
@@ -220,6 +256,20 @@ public final class Examples implements FabricClientGameTest {
 			return new String(in.readAllBytes(), StandardCharsets.UTF_8);
 		} catch (IOException e) {
 			throw new IllegalStateException(e);
+		}
+	}
+
+	/** A ring of fence two out from {@code middle}, joined as a fence built by hand is: set block by block, each joins only those after it. */
+	private static void pen(ServerLevel level, BlockPos middle) {
+		for (int pass = 0; pass < 2; pass++) {
+			for (int dx = -2; dx <= 2; dx++) {
+				for (int dz = -2; dz <= 2; dz++) {
+					if (Math.max(Math.abs(dx), Math.abs(dz)) != 2) continue;
+					BlockPos post = middle.offset(dx, 0, dz);
+					level.setBlockAndUpdate(post, pass == 0 ? Blocks.OAK_FENCE.defaultBlockState()
+						: net.minecraft.world.level.block.Block.updateFromNeighbourShapes(level.getBlockState(post), level, post));
+				}
+			}
 		}
 	}
 

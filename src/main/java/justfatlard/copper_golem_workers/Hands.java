@@ -31,7 +31,9 @@ public final class Hands {
 
 	public static boolean inReach(ServerLevel level, BlockPos pos, BlockState state, AABB golemBox) {
 		VoxelShape collision = state.getCollisionShape(level, pos);
-		AABB shape = collision.isEmpty() ? new AABB(0, 0, 0, 1, 1, 1) : collision.bounds();
+		// The whole block, and its shape where that reaches out of it (a fence's height): a thin one, a shut gate or a
+		// door, is reached from the block beside it however far into that block the golem stopped.
+		AABB shape = collision.isEmpty() ? new AABB(0, 0, 0, 1, 1, 1) : collision.bounds().minmax(new AABB(0, 0, 0, 1, 1, 1));
 		AABB reach = new AABB(shape.minX - REACH_ACROSS, shape.minY - REACH_UP, shape.minZ - REACH_ACROSS,
 			shape.maxX + REACH_ACROSS, shape.maxY + 0.5, shape.maxZ + REACH_ACROSS).move(pos);
 		return reach.intersects(golemBox);
