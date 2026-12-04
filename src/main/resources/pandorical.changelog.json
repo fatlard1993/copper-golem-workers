@@ -9,6 +9,7 @@
 			"Record, in the program screen, makes you the golem to show it what to do, and when you finish the screen opens on the program you showed it, to change or run. On a client without the screen, sneak-using your golem still makes you it.",
 			"A new step, throw toward <where>: the golem throws the whole stack it holds to land there. Pressing the drop key while you are the golem records it.",
 			"Two new steps for farms: pick up <item> near <where> gathers items lying on the ground into the golem's hand, and place on <where> puts what it holds on top of a block, a sapling on the nearest grass.",
+			"A place can be nearest grown <crop>, the nearest of a crop ready to cut: break nearest grown wheat leaves the young wheat standing.",
 			"Tools: a golem holding one, taken from a chest like anything else, breaks with it where it is better than a copper pickaxe (an axe on logs), uses it on a block with use <where> (a hoe tills), and on a creature with use on nearest <mob> (shears on a sheep).",
 			"The ◎ at the end of a step's place box points at a block for it: click the block, and the screen opens again with its position filled in.",
 			"Share, on the program screen: offer a copy to another player in their notices, put a program on the server for anyone to run or copy whenever they like, or copy it out of the game as one line of text, which pastes back into the text view.",

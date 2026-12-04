@@ -307,9 +307,11 @@ public record Program(Trigger trigger, List<Step> steps) {
 
 	private static Target target(String[] w, int at) {
 		int left = w.length - at;
+		if (left == 2 && w[at].equals("nearest") && w[at + 1].equals("grown")) throw new IllegalArgumentException("nearest grown <crop>, a crop to look for");
 		if (left == 2 && w[at].equals("nearest")) return new Target.Nearest(BlockMatch.parse(w[at + 1]));
+		if (left == 3 && w[at].equals("nearest") && w[at + 1].equals("grown")) return new Target.Nearest(BlockMatch.parse(w[at + 2]), true);
 		if (left == 3) return new Target.At(number(w[at]), number(w[at + 1]), number(w[at + 2]));
-		throw new IllegalArgumentException("where is 'x y z' or 'nearest <block or #tag>'");
+		throw new IllegalArgumentException("where is 'x y z', 'nearest <block or #tag>' or 'nearest grown <crop>'");
 	}
 
 	private static int keyword(String[] w, String keyword, String usage) {
