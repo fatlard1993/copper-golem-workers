@@ -19,7 +19,9 @@ import justfatlard.pandorical.protocol.ComponentDef;
 import justfatlard.pandorical.protocol.ComponentUpdate;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
@@ -182,6 +184,17 @@ public final class ProgramScreen {
 		ScreenApi screens = PandoricalApi.screens();
 		screens.onActionFallback(TYPE, ProgramScreen::pressed);
 		screens.onClose(TYPE, player -> EDITING.remove(player.getUUID()));
+		// A screen and a pointing end with the player's connection; everything ends with the world, since
+		// singleplayer starts the next one in the same JVM, under the same player.
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			EDITING.remove(handler.getPlayer().getUUID());
+			POINTING.remove(handler.getPlayer().getUUID());
+		});
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			EDITING.clear();
+			POINTING.clear();
+			PARKED.clear();
+		});
 		UseBlockCallback.EVENT.register((player, level, hand, hit) ->
 			player instanceof ServerPlayer server && POINTING.containsKey(server.getUUID()) ? pointed(server, hit.getBlockPos()) : InteractionResult.PASS);
 		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) ->
