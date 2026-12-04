@@ -3,6 +3,10 @@
 		"Copper golems sort properly: they remember which chest holds what, carry whole stacks, file an item with no chest of its own beside the things most like it, and open only what their owner may."
 	],
 	"versions": {
+		"1.1.1": [
+			"Copper-golem-workers: programs run on Pandorical's runner, which NPCs share.",
+			"Copper-golem-workers: look at a place, the nearest player or the nearest of a mob."
+		],
 		"1.1.0": [
 			"Fixed: a 'when powered' or 'while powered' line naming the nearest block of a kind, as in when powered nearest lever, never set its program off. One naming a position always did.",
 			"Sneak and right-click your own golem with an empty hand to open its programs; a plain right-click is the game's again, taking what the golem holds.",
