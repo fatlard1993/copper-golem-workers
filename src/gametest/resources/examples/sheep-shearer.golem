@@ -1,0 +1,8 @@
+take shears from nearest barrel
+use on nearest sheep
+put shears into nearest barrel
+pick up #wool near nearest grass_block
+if holding any
+  put any into nearest chest
+end
+wait 200

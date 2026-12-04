@@ -64,6 +64,12 @@ shading kept by brightness, in each dye's colour.
 runs the program model's unit tests: parsing, printing, triggers, and the
 draft both screen views edit.
 
+The README's example programs live in `src/gametest/resources/examples`, one
+`.golem` file each. The unit tests check that the README shows each file exactly,
+and its one-line paste form too. The `Examples` gametest runs each file in a
+yard built as its notes say, then idles them all and fails on any step that
+failed. To change an example, change its file, then the README's two copies.
+
 ```
 xvfb-run -a -s "-screen 0 2048x1152x24" ./gradlew runClientGameTest -Ptest.level=full
 ```

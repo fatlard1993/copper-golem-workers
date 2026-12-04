@@ -1,0 +1,10 @@
+if night
+  if not powered nearest lever
+    use nearest lever
+  end
+else
+  if powered nearest lever
+    use nearest lever
+  end
+end
+wait 100

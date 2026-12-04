@@ -1,0 +1,5 @@
+pick up any near nearest chest
+if holding any
+  put any into nearest chest
+end
+wait 40

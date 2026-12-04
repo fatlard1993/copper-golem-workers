@@ -1,0 +1,40 @@
+package justfatlard.copper_golem_workers.program;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The README's example programs are the files the gametests run, readable and on one line to paste. */
+class ExamplesTest {
+
+	private static final Path PROJECT = Path.of(System.getProperty("copperGolemWorkers.projectDir", "."));
+	private static final Path EXAMPLES = PROJECT.resolve("src/gametest/resources/examples");
+
+	@Test
+	void everyExampleParsesAndTheReadmeShowsItBothWays() throws IOException {
+		String readme = Files.readString(PROJECT.resolve("README.md"));
+		List<Path> files;
+		try (Stream<Path> listed = Files.list(EXAMPLES)) {
+			files = listed.filter(file -> file.toString().endsWith(".golem")).sorted().toList();
+		}
+		assertEquals(5, files.size(), "examples: " + files);
+		for (Path file : files) {
+			String text = Files.readString(file);
+			Program.Parsed parsed = Program.parse(text);
+			assertTrue(parsed.ok(), file + " does not parse: " + parsed.problems());
+			assertTrue(readme.contains("```\n" + text + "```\n"), "the README does not show " + file + " as written");
+			String oneLine = Draft.oneLine(text);
+			assertTrue(readme.contains("```\n" + oneLine + "\n```\n"), "the README does not give " + file + " on one line");
+			Program.Parsed pasted = Program.parse(String.join("\n", new Draft(oneLine).lines()));
+			assertTrue(pasted.ok() && pasted.program().steps().equals(parsed.program().steps()) && pasted.program().trigger().equals(parsed.program().trigger()),
+				"the one-line " + file + " pastes back as another program");
+		}
+	}
+}

@@ -75,6 +75,10 @@ test {
 	// The game writes its log beside whatever directory it starts in; keep that out of the repo.
 	workingDir = layout.buildDirectory.dir("test-run").get().asFile
 	doFirst { workingDir.mkdirs() }
+	// The README's example programs are checked against the files the gametests run.
+	systemProperty "copperGolemWorkers.projectDir", projectDir.absolutePath
+	inputs.file("README.md")
+	inputs.dir("src/gametest/resources/examples")
 }
 
 // Fabric tests these predicates against the loader's *normalized* game version,
