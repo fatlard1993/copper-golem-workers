@@ -46,7 +46,8 @@ that does anything.
 
 The owner of a built golem comes from `BlockItemMixin`, which holds the placing
 player for the length of `BlockItem.place`: the pumpkin builds the golem inside
-its own placing, before anything else hears of the player.
+its own placing, before anything else hears of the player. `CopperGolemMixin`
+reads it in `CopperGolem.spawn`, which vanilla calls only for a built golem.
 
 `ServerPlayerMixin` takes the drop key while a player is a golem: the whole
 stack is thrown the golem's way and recorded as a `throw` step, instead of the
