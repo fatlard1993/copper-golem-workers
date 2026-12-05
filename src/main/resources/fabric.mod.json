@@ -3,7 +3,7 @@
 	"id": "copper-golem-workers-justfatlard",
 	"version": "${version}",
 	"name": "Copper Golem Workers",
-	"description": "Copper golems that sort properly, remember where things go, and work with their owner's keys",
+	"description": "Copper golems that sort properly, and run the programs you write or show them",
 	"authors": [
 		"justfatlard"
 	],
