@@ -1,6 +1,6 @@
 # Copper Golem Workers
 
-A Minecraft Fabric mod. Copper golems that sort properly.
+A Minecraft Fabric mod. Copper golems that sort properly, and run programs you write or show them.
 
 ![Four copper golems in front of a wall of chests around a copper chest: one with the plain copper knob on its rod, sorting, and three whose knobs are orange, lime and light blue, each holding what its program carries](screenshots/copper-golem-workers.png)
 
@@ -12,7 +12,7 @@ The copper golem's sorting is a good idea done blind. It carries an item to the 
 - **Whole stacks.** It carries a whole stack at a time, as big as the copper chest holds. With [stackz](https://github.com/fatlard1993/stackz) installed, that is a whole stackz stack.
 - **Things go beside their kind.** An item with no chest of its own goes to the chest whose items are most like it: oak planks to the spruce planks, polished andesite to the andesite, then things near it in the creative menu. Only with nothing like it does it start an empty chest.
 - **No jams.** An item with nowhere at all to go goes back to the copper chest and is left there for a while, so the rest still gets sorted.
-- **Every chest in reach**, not only the ten nearest, including the third row of a wall of chests.
+- **Every chest in reach**, not only the ten nearest: any within 32 blocks across and 8 up or down, including the third row of a wall of chests.
 
 ## Who It Works For
 
@@ -59,12 +59,12 @@ sort
 | `place on <where>` | Places the block it holds on top of a block, where there is room: `place on nearest grass_block` plants a sapling on the nearest grass with nothing above it |
 | `walk to <where>` | Walks there, onto a pressure plate or just to be there |
 | `look at <where>` | Turns to face it. `look at nearest player` faces the nearest player, and `nearest` with a mob's id or `#tag` faces the nearest of that kind. With none near, it goes straight on |
-| `wait <ticks>` | Stands still |
+| `wait <ticks>` | Stands still, up to 1200 ticks (a minute) |
 | `sort` | Files what it holds, as a sorting golem would |
 
-An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. `nearest grown wheat` is the nearest of a crop at its last age, ready to cut.
+An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. `nearest grown wheat` is the nearest of a crop at its last age, ready to cut. Bare names are Minecraft's. A program holds up to 64 steps.
 
-Nearest means the nearest the golem can get to. A chest behind a shut fence gate or iron door is not there for it, so a gate is a switch: open it and the golem works what is behind it, shut it and the golem goes on to the next nearest. A golem opens wooden doors as it walks, so a wooden door shuts it out only when it is locked against the golem's owner. As with any mob, a block standing beside the fence is a step to climb over by, and a block within arm's reach over the fence is still in reach, as it would be for you. The block a `when` or `while` line watches needs no way to it: a daylight sensor up on the roof works. It tries the twelve nearest of a kind for a way to them; past twelve shut away, it finds none. `use` opens and shuts a fence gate, a wooden door or a trapdoor, so a program can open its own way in and shut it after. For taking and putting, nearest means the nearest container that can do it. Bare names are Minecraft's.
+Nearest means the nearest the golem can get to, within 16 blocks across and 8 up or down; for taking and putting, the nearest container that can do it. A chest behind a shut fence gate or iron door is not there for it, so a gate is a switch: open it and the golem works what is behind it, shut it and the golem goes on to the next nearest. `use` opens and shuts a fence gate, a wooden door or a trapdoor, so a program can open its own way in and shut it after. A golem opens wooden doors as it walks, so a wooden door shuts it out only when it is locked against the golem's owner. As with any mob, a block standing beside the fence is a step to climb over by, and a block within arm's reach over the fence is still in reach, as it would be for you. It tries the twelve nearest of a kind for a way to them; past twelve shut away, it finds none. The block a `when` or `while` line watches needs no way to it: a daylight sensor up on the roof works.
 
 Eight worked programs are under [Example Programs](#example-programs).
 
@@ -117,7 +117,7 @@ A program runs over and over unless a line says when:
 
 Anything redstone can do can set a golem off: a button, an observer, a daylight sensor, a comparator reading a chest. A lever, button or pressure plate counts as powered when it is on; any other block when power reaches it.
 
-A step it cannot do stops the run: it puffs smoke, puts back whatever it was carrying, walks home and rests before starting over. Its owner can ask why with `/golem program`, which says which step stopped and what was wrong.
+A step it cannot do stops the run: it puffs smoke, puts back whatever it was carrying, walks home and rests before starting over. Home is where it stood when it went from sorting to a program, or when `/golem program set` or a recording last gave it one; a program given any other way keeps the home it had. Its owner can ask why with `/golem program`, which says which step stopped and what was wrong.
 
 ### Showing It
 
@@ -142,7 +142,7 @@ Save a program and every golem of yours running it takes the change.
 
 A line that does not make sense is marked red, and the first problem is said underneath. **Save** keeps it once every line is right; **Run this** saves it if need be and gives it to the golem. **Copy**, **Delete** and the colour button do what they say; **Share** is below. The screen needs Pandorical on the player's side.
 
-Without it, `/golem program set <steps>`, looking at your golem, with `;` between steps, keeps a new program and gives it to the golem. `/golem program` shows what it runs, and `/golem program clear` sets it sorting again. A recording is kept as a new program too. `/golem programs` lists yours, `/golem program use <name>` gives one (Sort included) to the golem you look at, and `/golem program delete <name>` deletes one.
+Without it, `/golem program set <steps>`, looking at your golem, with `;` between steps, gives the golem a new program, kept among yours if there is room. `/golem program` shows what it runs, and `/golem program clear` sets it sorting again. A recording is kept as a new program too. `/golem programs` lists yours, `/golem program use <name>` gives one (Sort included) to the golem you look at, and `/golem program delete <name>` deletes one.
 
 Steps are written down by exact position; change one to `nearest` to make it find its own.
 
@@ -157,6 +157,7 @@ Steps are written down by exact position; change one to `nearest` to make it fin
 Without the screen: `/golem share <player> <name>` offers one of yours to a player, `/golem share server <name>` puts it on the server, and `/golem shelf` lists what is there. `/golem shelf use <name>` gives one to the golem you look at, `/golem shelf copy <name>` keeps a copy among yours, and `/golem shelf remove <name>` takes yours off.
 
 A program written by exact position works where those blocks are; one that says `nearest` works anywhere.
+
 ## Example Programs
 
 The mod's tests run each of these exactly as written here, in a world built for it: doing its job, then idling without a step failing. They say `nearest` throughout, so they work wherever the blocks they name are within 16 blocks of the golem. The game's text boxes take one line, so under each is the same program on one line, steps between `;`, to copy and paste into a line of a program's Text view.
@@ -348,7 +349,6 @@ To paste:
 ```
 if night; if not powered nearest lever; use nearest lever; end; else; if powered nearest lever; use nearest lever; end; end; wait 100
 ```
-
 
 ## Installing
 
