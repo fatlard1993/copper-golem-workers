@@ -54,6 +54,7 @@ sort
 | `throw toward <where>` | Throws the whole stack it holds to land there: into a hopper, onto a farm, at your feet |
 | `use <where>` | Uses a block as your hand would: presses a button, flips a lever, opens or shuts a gate, door or trapdoor. Holding a tool, uses it on it: a hoe tills, an axe strips, bone meal grows. Programs that say `press` or `flip` still read |
 | `use on nearest <mob>` | Walks to the nearest of a kind (an id like `sheep`, or a `#tag`) what it holds would do something to, and uses it on it: shears on a sheep, a bucket on a cow. With none near, every sheep shorn, it goes straight on |
+| `attack nearest <mob>` | Walks to the nearest of a kind (an id, a `#tag`, or `monster` for any hostile mob) and hits it with what it holds, as you would swing it, until it is dead or gone: a sword's damage, enchantments and wear. Never a player or anybody's pet. With none near, it goes straight on |
 | `break <where>` | Breaks a block as a copper pickaxe does: as slowly, and with drops only where a copper pickaxe gets them. Holding a tool that is better at the block, an axe on a log, it uses that, and wears it; one worn out is gone, as yours would be. What drops lands in its hand, or beside the block when its hand holds something else |
 | `place <where>` | Places the block it holds |
 | `place on <where>` | Places the block it holds on top of a block, where there is room: `place on nearest grass_block` plants a sapling on the nearest grass with nothing above it |
@@ -61,12 +62,13 @@ sort
 | `look at <where>` | Turns to face it. `look at nearest player` faces the nearest player, and `nearest` with a mob's id or `#tag` faces the nearest of that kind. With none near, it goes straight on |
 | `wait <ticks>` | Stands still, up to 1200 ticks (a minute) |
 | `sort` | Files what it holds, as a sorting golem would |
+| `statue` | Turns into a statue where it stands, program and all: see [Statues](#statues) |
 
-An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. `nearest grown wheat` is the nearest of a crop at its last age, ready to cut. Bare names are Minecraft's. A program holds up to 64 steps.
+An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. `nearest grown wheat` is the nearest of a crop at its last age, ready to cut. `home` is where the golem stood when it was given its program: `walk to home` sends it back to its post. Bare names are Minecraft's. A program holds up to 64 steps.
 
 Nearest means the nearest the golem can get to, within 16 blocks across and 8 up or down; for taking and putting, the nearest container that can do it. A chest behind a shut fence gate or iron door is not there for it, so a gate is a switch: open it and the golem works what is behind it, shut it and the golem goes on to the next nearest. `use` opens and shuts a fence gate, a wooden door or a trapdoor, so a program can open its own way in and shut it after. A golem opens wooden doors as it walks, so a wooden door shuts it out only when it is locked against the golem's owner. As with any mob, a block standing beside the fence is a step to climb over by, and a block within arm's reach over the fence is still in reach, as it would be for you. It tries the twelve nearest of a kind for a way to them; past twelve shut away, it finds none. The block a `when` or `while` line watches needs no way to it: a daylight sensor up on the roof works.
 
-Eight worked programs are under [Example Programs](#example-programs).
+Ten worked programs are under [Example Programs](#example-programs).
 
 ### Repeats and Choices
 
@@ -93,7 +95,7 @@ end
 | `holding <item>` / `holding <count> <item>` | what the golem holds matches, or at least that many; `holding any` is holding anything |
 | `powered <where>` | that block is powered, as a trigger reads it |
 | `power <where> above <n>` | its redstone strength beats n: a comparator's output, a wire's power, or what a comparator would read off a chest or barrel |
-| `player near` / `<name> near` / `<mob> near` | any player, that player, or a mob by id or `#tag` is within 8 blocks of the golem. Several between commas, `Alice,Bob near`, holds when any of them is |
+| `player near` / `<name> near` / `<mob> near` | any player, that player, or a mob by id or `#tag` is within 8 blocks of the golem; `monster near`, any hostile mob. Several between commas, `Alice,Bob near`, holds when any of them is |
 | `items near <where>` | items lie on the ground there |
 | `day` / `night` / `raining` | the time and the weather |
 | `hurt` | the golem is not at full health |
@@ -157,6 +159,12 @@ Steps are written down by exact position; change one to `nearest` to make it fin
 Without the screen: `/golem share <player> <name>` offers one of yours to a player, `/golem share server <name>` puts it on the server, and `/golem shelf` lists what is there. `/golem shelf use <name>` gives one to the golem you look at, `/golem shelf copy <name>` keeps a copy among yours, and `/golem shelf remove <name>` takes yours off.
 
 A program written by exact position works where those blocks are; one that says `nearest` works anywhere.
+
+### Statues
+
+**Statue**, on the screen, turns the golem into a copper golem statue where it stands, holding the program it runs and whatever is in its hand. A program can do the same with a `statue` step. Break the statue with a pickaxe and carry it like any other: its tooltip says what it runs and holds, and statues of the same program holding the same thing stack.
+
+Place one and it wakes at once, yours, running its program from the top, with where you placed it as its `home`: a guard set down at its post, a fighter dropped into a fight. Its copper keeps its weathering and its wax. A statue a golem weathered into on its own stays a statue, as it always has, and an axe scrapes it back to life as the game does.
 
 ## Example Programs
 
@@ -308,6 +316,42 @@ if nearest #doors is open; if not Alice,Bob near; use nearest #doors; end; else;
 ```
 
 It sees players within eight blocks, walls or no walls, so stand it just inside. Lock the door with More Doors (`/doors lock`) and nobody else opens it by hand, while a golem opens its owner's locked door. Asking whether the door is open first means it never ends up the wrong way round, whoever else opens or shuts it. With [Kragle](https://github.com/fatlard1993/kragle) installed, glue the golem and nobody but you can hurt it; wax it so it does not weather into a statue.
+
+### Defender
+
+Fights any monster that comes within eight blocks, and walks back to its post when none is left: its `home`, where it stood when it was given the program, or where its statue was placed.
+
+```
+if monster near
+  attack nearest monster
+else
+  walk to home
+end
+```
+
+To paste:
+
+```
+if monster near; attack nearest monster; else; walk to home; end
+```
+
+Give it a sword first: with an empty hand it fights with its fists. A copper golem has little health, so glue it with [Kragle](https://github.com/fatlard1993/kragle) if you have it.
+
+### Combat Robot
+
+Fights whatever monster is nearest, wherever it is, and keeps fighting while there is one.
+
+```
+attack nearest monster
+```
+
+To paste:
+
+```
+attack nearest monster
+```
+
+Give it a sword, run this, then press **Statue**: you have a robot in your pocket, sword and all. Place it in the middle of a fight and it wakes fighting. Make a few the same way and they stack.
 
 ### Floor Sweeper
 
