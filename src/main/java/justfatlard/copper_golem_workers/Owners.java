@@ -62,10 +62,13 @@ public final class Owners {
 
 	static void register() {
 		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-			if (hand != InteractionHand.MAIN_HAND || !player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
-			if (!(entity instanceof CopperGolem golem) || !isWorker(golem)) return InteractionResult.PASS;
-			// Sneaking, as a plain empty hand is vanilla's: it takes what the golem holds.
-			if (!player.isShiftKeyDown()) return InteractionResult.PASS;
+			if (hand != InteractionHand.MAIN_HAND || !(entity instanceof CopperGolem golem) || !isWorker(golem)) return InteractionResult.PASS;
+			// A plain click is the program's when it says what a click does, anyone's click; otherwise the game's.
+			if (!player.isShiftKeyDown()) {
+				return player instanceof ServerPlayer server && Sorting.clicked(golem, server) ? InteractionResult.SUCCESS_SERVER : InteractionResult.PASS;
+			}
+			// Sneaking with an empty hand opens its programs; sneaking with an item uses it the game's way.
+			if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
 			if (!(player instanceof ServerPlayer server)) return InteractionResult.SUCCESS;
 			if (server.getUUID().equals(of(golem)) && ProgramScreen.canShow(server)) {
 				ProgramScreen.open(server, golem);

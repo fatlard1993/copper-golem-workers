@@ -1,0 +1,15 @@
+on click with emerald
+  look at clicker
+  ask Swap your Emerald for a Diamond?
+  choice Yes
+    take emerald from clicker
+    put emerald into nearest chest
+    take diamond from nearest barrel
+    give diamond to clicker
+  choice No
+  end
+end
+on click
+  ask Bring me an Emerald, and we can trade.
+  end
+end
