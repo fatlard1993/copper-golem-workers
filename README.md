@@ -63,12 +63,14 @@ sort
 | `wait <ticks>` | Stands still, up to 1200 ticks (a minute) |
 | `sort` | Files what it holds, as a sorting golem would |
 | `statue` | Turns into a statue where it stands, program and all: see [Statues](#statues) |
+| `on click` ... `end` | Lines that run when a player right-clicks it: see [Clicks and Questions](#clicks-and-questions) |
+| `ask <words>` ... `end` | Asks the player who clicked, with a button for each `choice` |
 
 An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. `nearest grown wheat` is the nearest of a crop at its last age, ready to cut. `home` is where the golem stood when it was given its program: `walk to home` sends it back to its post. Bare names are Minecraft's. A program holds up to 64 steps.
 
 Nearest means the nearest the golem can get to, within 16 blocks across and 8 up or down; for taking and putting, the nearest container that can do it. A chest behind a shut fence gate or iron door is not there for it, so a gate is a switch: open it and the golem works what is behind it, shut it and the golem goes on to the next nearest. `use` opens and shuts a fence gate, a wooden door or a trapdoor, so a program can open its own way in and shut it after. A golem opens wooden doors as it walks, so a wooden door shuts it out only when it is locked against the golem's owner. As with any mob, a block standing beside the fence is a step to climb over by, and a block within arm's reach over the fence is still in reach, as it would be for you. It tries the twelve nearest of a kind for a way to them; past twelve shut away, it finds none. The block a `when` or `while` line watches needs no way to it: a daylight sensor up on the roof works.
 
-Ten worked programs are under [Example Programs](#example-programs).
+Eleven worked programs are under [Example Programs](#example-programs).
 
 ### Repeats and Choices
 
@@ -93,6 +95,7 @@ end
 | `<where> is full` / `<where> is empty` | a container it may open there is full / empty |
 | `<where> has <item>` / `<where> has <count> <item>` | a container it may open there holds a match, or at least that many all told |
 | `holding <item>` / `holding <count> <item>` | what the golem holds matches, or at least that many; `holding any` is holding anything |
+| `clicker holding <item>` / `clicker holding <count> <item>` | what the player who clicked holds matches, inside an `on click` |
 | `powered <where>` | that block is powered, as a trigger reads it |
 | `power <where> above <n>` | its redstone strength beats n: a comparator's output, a wire's power, or what a comparator would read off a chest or barrel |
 | `player near` / `<name> near` / `<mob> near` | any player, that player, or a mob by id or `#tag` is within 8 blocks of the golem; `monster near`, any hostile mob. Several between commas, `Alice,Bob near`, holds when any of them is |
@@ -107,6 +110,33 @@ With `nearest`, a condition about a place holds when any matching block in range
 A condition whose place cannot be found (no barrel in range, a chunk not loaded) does not hold. A golem whose chunk unloads starts its program from the top when it comes back, a repeat's count with it.
 
 In the blocks view, `repeat` and `if` come with their `end`, and the steps you add after them go inside, where a copper line marks the spot; the `end` button then closes the block, and steps go after it. The lines inside sit indented.
+
+### Clicks and Questions
+
+```
+on click with emerald
+  ask Swap your Emerald for a Diamond?
+  choice Yes
+    take emerald from clicker
+    put emerald into nearest chest
+    take diamond from nearest barrel
+    give diamond to clicker
+  choice No
+  end
+end
+on click
+  ask Bring me an Emerald, and we can trade.
+  end
+end
+```
+
+`on click` runs the lines down to its `end` when a player right-clicks the golem, any player; `on click with <item>` only for one holding that. The first that matches, in the order written, runs: the golem stops what it was doing, runs those lines, then starts its program again from the top. The rest of the time the program steps over them. A click nothing matches is the game's, as it always was. Sneak with an empty hand to open its programs, as ever, and sneak holding an item to use it on the golem the game's way: honeycomb, an axe.
+
+Inside, `clicker` is the player who clicked. `look at clicker` faces them; `take <item> from clicker` takes what they hold into the golem's empty hand, a payment; `give <item> to clicker` hands over what the golem holds, walking up to them first (`put <item> into clicker` says the same). `if clicker holding <item>` asks what is in their hand.
+
+`ask <words>` puts a question on the player's screen with a button for each `choice <words>` line down to its `end`, and runs the lines under the button pressed. An ask with no choices shows one OK button, to tell them something. The golem waits for an answer, facing them, for up to two minutes; closed, walked more than 8 blocks away from, or left unanswered, it goes on past the `end`. What an ask or a choice says keeps its capital letters.
+
+While one player's click runs, another's click is taken and nothing done with it. `on click` goes on its own, never inside a repeat, an if, or another on click.
 
 ### When It Runs
 
@@ -352,6 +382,36 @@ attack nearest monster
 ```
 
 Give it a sword, run this, then press **Statue**: you have a robot in your pocket, sword and all. Place it in the middle of a fight and it wakes fighting. Make a few the same way and they stack.
+
+### Shopkeeper
+
+Swaps a diamond for an emerald. Stock a barrel beside it with diamonds, one to a slot, and stand a chest beside it for the takings. A player holding an emerald is asked whether to trade; anyone else is told what it wants.
+
+```
+on click with emerald
+  look at clicker
+  ask Swap your Emerald for a Diamond?
+  choice Yes
+    take emerald from clicker
+    put emerald into nearest chest
+    take diamond from nearest barrel
+    give diamond to clicker
+  choice No
+  end
+end
+on click
+  ask Bring me an Emerald, and we can trade.
+  end
+end
+```
+
+To paste:
+
+```
+on click with emerald; look at clicker; ask Swap your Emerald for a Diamond?; choice Yes; take emerald from clicker; put emerald into nearest chest; take diamond from nearest barrel; give diamond to clicker; choice No; end; end; on click; ask Bring me an Emerald, and we can trade.; end; end
+```
+
+A take takes a whole stack, so one diamond to a slot hands over one at a time. Wax it, and with [Kragle](https://github.com/fatlard1993/kragle) glue it, and it keeps shop with nobody able to hurt it.
 
 ### Floor Sweeper
 

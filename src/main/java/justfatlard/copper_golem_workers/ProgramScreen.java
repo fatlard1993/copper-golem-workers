@@ -75,23 +75,25 @@ public final class ProgramScreen {
 
 	/** The colour down the edge of a step, by what kind of thing it does. */
 	private static final Map<String, String> ACCENT = Map.ofEntries(
-		Map.entry("take", "#4A90D9"), Map.entry("put", "#4A90D9"), Map.entry("sort", "#4A90D9"), Map.entry("throw", "#4A90D9"), Map.entry("pick up", "#4A90D9"),
+		Map.entry("take", "#4A90D9"), Map.entry("put", "#4A90D9"), Map.entry("give", "#4A90D9"), Map.entry("sort", "#4A90D9"), Map.entry("throw", "#4A90D9"), Map.entry("pick up", "#4A90D9"),
 		Map.entry("use on", "#D94A4A"),
 		Map.entry("use", "#D94A4A"), Map.entry("attack", "#D94A4A"),
 		Map.entry("break", "#B07A3A"), Map.entry("place", "#B07A3A"), Map.entry("place on", "#B07A3A"),
 		Map.entry("walk", "#5AAA5A"), Map.entry("look", "#5AAA5A"), Map.entry("wait", "#8A8A8A"), Map.entry("statue", "#8A8A8A"),
 		Map.entry("repeat", "#9A5AD9"), Map.entry("if", "#9A5AD9"), Map.entry("else", "#9A5AD9"), Map.entry("end", "#9A5AD9"),
-		Map.entry("when", "#C8A020"), Map.entry("while", "#C8A020"));
+		Map.entry("when", "#C8A020"), Map.entry("while", "#C8A020"),
+		Map.entry("on click", "#3AA8A8"), Map.entry("ask", "#3AA8A8"), Map.entry("choice", "#3AA8A8"));
 
 	/** A verb's own words, a darker shade of its accent: the accent itself is too light to read on the panel. */
 	private static final Map<String, String> INKS = Map.ofEntries(
-		Map.entry("take", "#FF2A5FA0"), Map.entry("put", "#FF2A5FA0"), Map.entry("sort", "#FF2A5FA0"), Map.entry("throw", "#FF2A5FA0"), Map.entry("pick up", "#FF2A5FA0"),
+		Map.entry("take", "#FF2A5FA0"), Map.entry("put", "#FF2A5FA0"), Map.entry("give", "#FF2A5FA0"), Map.entry("sort", "#FF2A5FA0"), Map.entry("throw", "#FF2A5FA0"), Map.entry("pick up", "#FF2A5FA0"),
 		Map.entry("use on", "#FFA02828"),
 		Map.entry("use", "#FFA02828"), Map.entry("attack", "#FFA02828"),
 		Map.entry("break", "#FF7A5020"), Map.entry("place", "#FF7A5020"), Map.entry("place on", "#FF7A5020"),
 		Map.entry("walk", "#FF2F7A2F"), Map.entry("look", "#FF2F7A2F"), Map.entry("wait", "#FF555555"), Map.entry("statue", "#FF555555"),
 		Map.entry("repeat", "#FF6A2FA0"), Map.entry("if", "#FF6A2FA0"), Map.entry("else", "#FF6A2FA0"), Map.entry("end", "#FF6A2FA0"),
-		Map.entry("when", "#FF8A6A00"), Map.entry("while", "#FF8A6A00"));
+		Map.entry("when", "#FF8A6A00"), Map.entry("while", "#FF8A6A00"),
+		Map.entry("on click", "#FF1F6F6F"), Map.entry("ask", "#FF1F6F6F"), Map.entry("choice", "#FF1F6F6F"));
 
 	private enum View { BLOCKS, TEXT }
 
@@ -454,13 +456,16 @@ public final class ProgramScreen {
 			case "repeat" -> "Run the steps between this and its end a number of times";
 			case "if" -> "Run the steps between this and its else or end only when something holds: a block is or has something, is grown, full or empty, powered, someone is near, day, raining, hurt; or not";
 			case "else" -> "Inside an if: the steps after this run when it does not hold";
-			case "end" -> "Where a repeat or an if ends";
+			case "end" -> "Where a repeat, an if, an ask or an on click ends";
+			case "on click" -> "The steps between this and its end run when a player right-clicks it, any player; with an item, only for one holding that. Sneak with an empty hand to open its programs, as ever";
+			case "ask" -> "Ask the player who clicked, on a screen: a button for each choice between this and its end";
+			case "choice" -> "Inside an ask: one button, and the steps after it run when it is pressed";
 			default -> "Add a " + verb + " step at the end";
 		};
 	}
 
 	/**
-	 * A line from the palette, at the cursor. A repeat or an if comes with its end and puts the cursor
+	 * A line from the palette, at the cursor. A repeat, an if, an ask or an on click comes with its end and puts the cursor
 	 * between them, so the steps added next go inside; end, with the cursor inside one, closes it rather
 	 * than adding another. A trigger reads first, as it prints first.
 	 */
@@ -480,7 +485,7 @@ public final class ProgramScreen {
 		}
 		draft.insert(at, line);
 		if (draft.lines().size() == size) return;
-		if (verb.equals("repeat") || verb.equals("if")) {
+		if (Draft.opensBlock(verb)) {
 			draft.insert(at + 1, "end");
 			current.cursor = at + 1;
 		} else if (current.cursor >= 0) {

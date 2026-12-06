@@ -84,6 +84,28 @@ public final class Sorting extends TransportItemsBetweenContainers {
 
 	/** Made on the first tick, which is when the golem it drives is known. */
 	private @Nullable Runner runner;
+
+	/** Each programmed golem's behaviour, so a click on it reaches the runner its program runs on. */
+	private static final java.util.Map<CopperGolem, Sorting> RUNNING = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+	/**
+	 * A player right-clicked the golem: true when its program has an {@code on click} for what their hand
+	 * holds, which then runs; false, and the click is the game's, otherwise.
+	 */
+	static boolean clicked(CopperGolem golem, net.minecraft.server.level.ServerPlayer player) {
+		Program program = Programs.programOf(golem);
+		if (program == null || Runner.clickFor(program, player.getMainHandItem()) < 0) return false;
+		Sorting sorting = RUNNING.get(golem);
+		if (sorting != null && sorting.runner != null) return sorting.runner.clicked(program, player);
+		// Not running yet, a golem only just made or resting between jobs: the click waits for it, and it is woken to take it.
+		WAITING.put(golem, player);
+		golem.getBrain().eraseMemory(MemoryModuleType.TRANSPORT_ITEMS_COOLDOWN_TICKS);
+		return true;
+	}
+
+	/** A click on a golem whose behaviour had not yet run, kept for it to take up when it does. */
+	private static final java.util.Map<CopperGolem, net.minecraft.server.level.ServerPlayer> WAITING =
+		java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 	private @Nullable Target target;
 	private @Nullable ContainerInteractionState showing;
 	private int openTicks;
@@ -139,7 +161,12 @@ public final class Sorting extends TransportItemsBetweenContainers {
 		if (golem.tickCount % 100 == 0) Programs.refresh(golem);
 		Program program = Programs.programOf(golem);
 		if (program != null) {
-			if (this.runner == null) this.runner = new Runner(new GolemWorker(golem, this.speed, this.animations, this));
+			if (this.runner == null) {
+				this.runner = new Runner(new GolemWorker(golem, this.speed, this.animations, this));
+				RUNNING.put(golem, this);
+			}
+			net.minecraft.server.level.ServerPlayer waiting = WAITING.remove(golem);
+			if (waiting != null && !waiting.isRemoved()) this.runner.clicked(program, waiting);
 			if (!this.runner.awaitsWorker()) {
 				if (this.target != null) this.letGo(body);
 				this.runner.tick(level, program);
