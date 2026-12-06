@@ -82,7 +82,7 @@ public final class ProgramScreen {
 		Map.entry("walk", "#5AAA5A"), Map.entry("look", "#5AAA5A"), Map.entry("wait", "#8A8A8A"), Map.entry("statue", "#8A8A8A"),
 		Map.entry("repeat", "#9A5AD9"), Map.entry("if", "#9A5AD9"), Map.entry("else", "#9A5AD9"), Map.entry("end", "#9A5AD9"),
 		Map.entry("when", "#C8A020"), Map.entry("while", "#C8A020"),
-		Map.entry("on click", "#3AA8A8"), Map.entry("ask", "#3AA8A8"), Map.entry("choice", "#3AA8A8"));
+		Map.entry("on click", "#3AA8A8"), Map.entry("ask", "#3AA8A8"), Map.entry("choice", "#3AA8A8"), Map.entry("say", "#3AA8A8"));
 
 	/** A verb's own words, a darker shade of its accent: the accent itself is too light to read on the panel. */
 	private static final Map<String, String> INKS = Map.ofEntries(
@@ -93,7 +93,14 @@ public final class ProgramScreen {
 		Map.entry("walk", "#FF2F7A2F"), Map.entry("look", "#FF2F7A2F"), Map.entry("wait", "#FF555555"), Map.entry("statue", "#FF555555"),
 		Map.entry("repeat", "#FF6A2FA0"), Map.entry("if", "#FF6A2FA0"), Map.entry("else", "#FF6A2FA0"), Map.entry("end", "#FF6A2FA0"),
 		Map.entry("when", "#FF8A6A00"), Map.entry("while", "#FF8A6A00"),
-		Map.entry("on click", "#FF1F6F6F"), Map.entry("ask", "#FF1F6F6F"), Map.entry("choice", "#FF1F6F6F"));
+		Map.entry("on click", "#FF1F6F6F"), Map.entry("ask", "#FF1F6F6F"), Map.entry("choice", "#FF1F6F6F"), Map.entry("say", "#FF1F6F6F"));
+
+	/** Every verb a step can show without a colour and an ink of its own; none, or the screen draws it in grey. */
+	static java.util.Set<String> uncoloured(java.util.Collection<String> verbs) {
+		java.util.Set<String> missing = new java.util.TreeSet<>();
+		for (String verb : verbs) if (!ACCENT.containsKey(verb) || !INKS.containsKey(verb)) missing.add(verb);
+		return missing;
+	}
 
 	private enum View { BLOCKS, TEXT }
 
@@ -506,7 +513,7 @@ public final class ProgramScreen {
 			// Lines inside a repeat or an if sit in from it, as far as they are deep, up to four deep.
 			int indent = 10 * Math.min(depth, 4);
 			parts.add(new ComponentBuilder("verb:" + i, ComponentType.TEXT).bounds(6 + indent, y + 7, 40, 9)
-				.prop(ComponentType.PROP_TEXT, shape.verb()).prop(ComponentType.PROP_COLOR, INKS.get(shape.verb())));
+				.prop(ComponentType.PROP_TEXT, shape.verb()).prop(ComponentType.PROP_COLOR, INKS.getOrDefault(shape.verb(), "#FF404040")));
 			// Past the longest verb, "place on".
 			int x = 48 + indent;
 			int room = end - x;
