@@ -3,6 +3,12 @@
 		"Copper golems sort properly: they remember which chest holds what, carry whole stacks, file an item with no chest of its own beside the things most like it, and open only what their owner may."
 	],
 	"versions": {
+		"1.1.4": [
+			"A golem turns to a statue to carry, program and all.",
+			"A defender and a combat robot among the examples.",
+			"A golem's program says what a click does.",
+			"A say line no longer crashes the blocks view."
+		],
 		"1.1.3": [
 			"Builds against Fabric API 0.168.0 and Loader 0.20.1, the suite's pin."
 		],
