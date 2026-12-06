@@ -25,6 +25,7 @@
 			"justfatlard.copper_golem_workers.gametest.Examples",
 			"justfatlard.copper_golem_workers.gametest.GatedByAccess",
 			"justfatlard.copper_golem_workers.gametest.Doorman",
+			"justfatlard.copper_golem_workers.gametest.Combat",
 			"justfatlard.copper_golem_workers.gametest.LoopsAndChoices",
 			"justfatlard.copper_golem_workers.gametest.Observations",
 			"justfatlard.copper_golem_workers.gametest.GolemsPictured"

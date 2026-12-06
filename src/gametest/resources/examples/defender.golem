@@ -1,0 +1,5 @@
+if monster near
+  attack nearest monster
+else
+  walk to home
+end
