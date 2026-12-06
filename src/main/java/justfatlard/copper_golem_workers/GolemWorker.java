@@ -118,7 +118,7 @@ final class GolemWorker implements Worker {
 
 	@Override
 	public boolean handles(Step step) {
-		return step instanceof Step.Sort;
+		return step instanceof Step.Sort || step instanceof Step.Statue;
 	}
 
 	@Override

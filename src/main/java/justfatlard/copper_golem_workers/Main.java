@@ -41,6 +41,7 @@ public class Main implements ModInitializer {
 		Library.register();
 		Sharing.register();
 		Rods.register();
+		Statues.register();
 		LOGGER.info("[{}] Copper golems at work", MOD_ID);
 	}
 }

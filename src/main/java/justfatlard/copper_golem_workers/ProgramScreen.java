@@ -77,9 +77,9 @@ public final class ProgramScreen {
 	private static final Map<String, String> ACCENT = Map.ofEntries(
 		Map.entry("take", "#4A90D9"), Map.entry("put", "#4A90D9"), Map.entry("sort", "#4A90D9"), Map.entry("throw", "#4A90D9"), Map.entry("pick up", "#4A90D9"),
 		Map.entry("use on", "#D94A4A"),
-		Map.entry("use", "#D94A4A"),
+		Map.entry("use", "#D94A4A"), Map.entry("attack", "#D94A4A"),
 		Map.entry("break", "#B07A3A"), Map.entry("place", "#B07A3A"), Map.entry("place on", "#B07A3A"),
-		Map.entry("walk", "#5AAA5A"), Map.entry("look", "#5AAA5A"), Map.entry("wait", "#8A8A8A"),
+		Map.entry("walk", "#5AAA5A"), Map.entry("look", "#5AAA5A"), Map.entry("wait", "#8A8A8A"), Map.entry("statue", "#8A8A8A"),
 		Map.entry("repeat", "#9A5AD9"), Map.entry("if", "#9A5AD9"), Map.entry("else", "#9A5AD9"), Map.entry("end", "#9A5AD9"),
 		Map.entry("when", "#C8A020"), Map.entry("while", "#C8A020"));
 
@@ -87,9 +87,9 @@ public final class ProgramScreen {
 	private static final Map<String, String> INKS = Map.ofEntries(
 		Map.entry("take", "#FF2A5FA0"), Map.entry("put", "#FF2A5FA0"), Map.entry("sort", "#FF2A5FA0"), Map.entry("throw", "#FF2A5FA0"), Map.entry("pick up", "#FF2A5FA0"),
 		Map.entry("use on", "#FFA02828"),
-		Map.entry("use", "#FFA02828"),
+		Map.entry("use", "#FFA02828"), Map.entry("attack", "#FFA02828"),
 		Map.entry("break", "#FF7A5020"), Map.entry("place", "#FF7A5020"), Map.entry("place on", "#FF7A5020"),
-		Map.entry("walk", "#FF2F7A2F"), Map.entry("look", "#FF2F7A2F"), Map.entry("wait", "#FF555555"),
+		Map.entry("walk", "#FF2F7A2F"), Map.entry("look", "#FF2F7A2F"), Map.entry("wait", "#FF555555"), Map.entry("statue", "#FF555555"),
 		Map.entry("repeat", "#FF6A2FA0"), Map.entry("if", "#FF6A2FA0"), Map.entry("else", "#FF6A2FA0"), Map.entry("end", "#FF6A2FA0"),
 		Map.entry("when", "#FF8A6A00"), Map.entry("while", "#FF8A6A00"));
 
@@ -404,9 +404,10 @@ public final class ProgramScreen {
 			int w = (INNER - 2 * (perVerbRow - 1)) / perVerbRow;
 			for (int i = 0; i < Draft.VERBS.size(); i++) {
 				String verb = Draft.VERBS.get(i);
-				over.add(button("add:" + verb, PAD + (i % perVerbRow) * (w + 2), y + (i / perVerbRow) * (BUTTON + 2), w, BUTTON, verb,
-					hint(verb))
-					.prop(ComponentType.PROP_ACCENT, ACCENT.get(verb)));
+				var add = button("add:" + verb, PAD + (i % perVerbRow) * (w + 2), y + (i / perVerbRow) * (BUTTON + 2), w, BUTTON, verb, hint(verb));
+				// A verb with no colour of its own gets the plain button, never a null one.
+				if (ACCENT.containsKey(verb)) add.prop(ComponentType.PROP_ACCENT, ACCENT.get(verb));
+				over.add(add);
 			}
 			y += (Draft.VERBS.size() + perVerbRow - 1) / perVerbRow * (BUTTON + 2);
 		} else {
@@ -424,6 +425,7 @@ public final class ProgramScreen {
 		over.add(button("run", PAD + 48, y, 56, BUTTON, runs ? "Running" : "Run this", runs ? "This golem runs it" : "Save it if need be, and give it to this golem")
 			.prop(ComponentType.PROP_ENABLED, String.valueOf(!runs)).prop(ComponentType.PROP_ACCENT, hex(current.colour)));
 		over.add(button("record", PAD + 108, y, 50, BUTTON, "Record", "Become the golem and show it what to do: what you do is a new program. What is not saved here is lost"));
+		over.add(button("statue", PAD + 162, y, 50, BUTTON, "Statue", "Turn it into a statue to carry, with the program it runs and what it holds. Placed, it wakes and runs it from there"));
 		over.add(text("said", PAD + 164, y + 5, said(editing, current), FAINT));
 		over.add(button("close", WIDTH - PAD - 50, y, 50, BUTTON, "Close", "Close; what is not saved is lost"));
 		y += BUTTON + PAD;
@@ -698,6 +700,15 @@ public final class ProgramScreen {
 					editing.said = "It runs " + program.name();
 				}
 				show(player);
+			}
+			case "statue" -> {
+				PandoricalApi.screens().close(player, editing.screenId);
+				EDITING.remove(player.getUUID());
+				if (!Statues.become((net.minecraft.server.level.ServerLevel) golem.level(), golem)) {
+					open(player, golem);
+					EDITING.get(player.getUUID()).said = "No room here for a statue: not in water, nor in a block";
+					show(player);
+				}
 			}
 			case "record" -> {
 				// Closed first: becoming the golem moves the player, and the screen would stay open over it.
