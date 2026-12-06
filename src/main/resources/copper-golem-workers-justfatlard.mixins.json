@@ -5,10 +5,13 @@
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
 		"BlockItemMixin",
+		"CopperGolemAccess",
 		"CopperGolemAiMixin",
 		"CopperGolemMixin",
+		"CopperGolemStatueBlockEntityMixin",
 		"DoorBlockMixin",
-		"ServerPlayerMixin"
+		"ServerPlayerMixin",
+		"WeatheringCopperGolemStatueBlockMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

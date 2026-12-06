@@ -145,6 +145,11 @@ public final class Sorting extends TransportItemsBetweenContainers {
 				this.runner.tick(level, program);
 				return;
 			}
+			if (this.runner.current() instanceof justfatlard.pandorical.program.Step.Statue) {
+				this.letGo(body);
+				if (!Statues.become(level, golem)) this.runner.stepFailed(level, "there was no room for it to stand as a statue");
+				return;
+			}
 			if (golem.getMainHandItem().isEmpty()) {
 				this.letGo(body);
 				this.runner.stepDone();
