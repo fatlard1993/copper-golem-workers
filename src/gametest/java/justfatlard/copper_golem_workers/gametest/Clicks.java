@@ -111,6 +111,33 @@ public final class Clicks implements FabricClientGameTest {
 			check(Kit.ask(session, server -> trader.getMainHandItem().is(Items.EMERALD) && trader.getMainHandItem().getCount() == 2),
 				"the trader holds " + Kit.ask(session, server -> trader.getMainHandItem()));
 			Kit.said("a trade took two emeralds from the player's hand for the diamond in " + swapped + " ticks");
+
+			// A screen written as a data file: shown on a click, its buttons answered by the choices naming them.
+			CopperGolem smith = Kit.ask(session, server -> {
+				ServerLevel level = server.overworld();
+				CopperGolem golem = Kit.golem(level, shop.blockPosition().offset(4, 0, -3));
+				golem.setAttached(Owners.OWNER, session.player().getUUID());
+				golem.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND));
+				Program.Parsed parsed = Program.parse("on click\nshow copper_golem_workers_test:forge\nchoice take\ngive diamond to clicker\nchoice leave\nend\nend\nwait 20");
+				check(parsed.ok(), "the smith does not parse: " + parsed.problems());
+				Programs.assign(golem, parsed.program());
+				session.player().getInventory().clearContent();
+				check(PandoricalApi.screenFiles().exists(net.minecraft.resources.Identifier.parse("copper_golem_workers_test:forge")),
+					"the forge screen file was not read: " + PandoricalApi.screenFiles().ids());
+				return golem;
+			});
+			session.waitTicks(40);
+			check(click(session, smith) != InteractionResult.PASS, "the smith left the click to the game");
+			int shown = Kit.waitFor(session, 200, () -> screenOpen(session, "pandorical_shown:"));
+			check(shown > 0, "no screen file shown; last failure " + Kit.ask(session, server -> Programs.lastFailure(smith)));
+			press(session, "hello");
+			session.waitTicks(10);
+			check(screenOpen(session, "pandorical_shown:"), "pressing the screen's text, no button, closed it");
+			press(session, "take");
+			int given = Kit.waitFor(session, 300, () -> Kit.ask(session, server -> session.player().getInventory().countItem(Items.DIAMOND) == 1));
+			check(given > 0, "pressing Take it gave nothing; last failure " + Kit.ask(session, server -> Programs.lastFailure(smith)));
+			check(!screenOpen(session, "pandorical_shown:"), "the shown screen stayed open after its button");
+			Kit.said("a screen file opened on a click, and its Take it button ran the choice that gave the diamond, in " + given + " ticks");
 		});
 		Kit.passed("Clicks");
 	}
@@ -133,9 +160,13 @@ public final class Clicks implements FabricClientGameTest {
 	}
 
 	private static boolean dialogOpen(Smoke.Session session) {
+		return screenOpen(session, "pandorical_dialog:");
+	}
+
+	private static boolean screenOpen(Smoke.Session session, String kind) {
 		return Kit.ask(session, server -> {
 			String screen = PandoricalApi.screensImpl().openScreenId(session.player().getUUID());
-			return screen != null && screen.startsWith("pandorical_dialog:");
+			return screen != null && screen.startsWith(kind);
 		});
 	}
 
