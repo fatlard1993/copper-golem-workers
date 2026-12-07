@@ -118,7 +118,7 @@ public final class Clicks implements FabricClientGameTest {
 				CopperGolem golem = Kit.golem(level, shop.blockPosition().offset(4, 0, -3));
 				golem.setAttached(Owners.OWNER, session.player().getUUID());
 				golem.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND));
-				Program.Parsed parsed = Program.parse("on click\nshow copper_golem_workers_test:forge\nchoice take\ngive diamond to clicker\nchoice leave\nend\nend\nwait 20");
+				Program.Parsed parsed = Program.parse("on click\nshow copper_golem_workers_test:forge\nchoice take\ngive diamond to clicker\nend\nend\nwait 20");
 				check(parsed.ok(), "the smith does not parse: " + parsed.problems());
 				Programs.assign(golem, parsed.program());
 				session.player().getInventory().clearContent();
@@ -138,6 +138,39 @@ public final class Clicks implements FabricClientGameTest {
 			check(given > 0, "pressing Take it gave nothing; last failure " + Kit.ask(session, server -> Programs.lastFailure(smith)));
 			check(!screenOpen(session, "pandorical_shown:"), "the shown screen stayed open after its button");
 			Kit.said("a screen file opened on a click, and its Take it button ran the choice that gave the diamond, in " + given + " ticks");
+
+			// A button no choice names: the screen closes and the run goes on past the end, failing nothing.
+			Kit.ask(session, server -> {
+				smith.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND));
+				return null;
+			});
+			session.waitTicks(40);
+			check(click(session, smith) != InteractionResult.PASS, "the smith left the second click to the game");
+			check(Kit.waitFor(session, 200, () -> screenOpen(session, "pandorical_shown:")) > 0, "no screen file shown the second time");
+			press(session, "leave");
+			session.waitTicks(40);
+			check(!screenOpen(session, "pandorical_shown:"), "the screen stayed open after a button no choice names");
+			check(Kit.ask(session, server -> session.player().getInventory().countItem(Items.DIAMOND) == 1), "a button no choice names gave a diamond anyway");
+			check(Kit.ask(session, server -> Programs.lastFailure(smith)) == null, "a button no choice names failed the run: "
+				+ Kit.ask(session, server -> Programs.lastFailure(smith)));
+			Kit.said("a button no choice names closed the screen and went on past the end");
+
+			// A screen nobody wrote: the run stops, saying where the file was looked for.
+			CopperGolem lost = Kit.ask(session, server -> {
+				CopperGolem golem = Kit.golem(server.overworld(), shop.blockPosition().offset(4, 0, 3));
+				golem.setAttached(Owners.OWNER, session.player().getUUID());
+				Program.Parsed parsed = Program.parse("on click\nshow copper_golem_workers_test:nowhere\nend\nend\nwait 20");
+				check(parsed.ok(), "the lost golem does not parse: " + parsed.problems());
+				Programs.assign(golem, parsed.program());
+				return golem;
+			});
+			session.waitTicks(40);
+			check(click(session, lost) != InteractionResult.PASS, "the lost golem left the click to the game");
+			int failed = Kit.waitFor(session, 200, () -> Kit.ask(session, server -> Programs.lastFailure(lost)) != null);
+			String why = Kit.ask(session, server -> String.valueOf(Programs.lastFailure(lost)));
+			check(failed > 0 && why.contains("data/copper_golem_workers_test/pandorical/screens/nowhere.json"), "a missing screen failed with " + why);
+			check(!screenOpen(session, "pandorical_shown:"), "a missing screen opened something");
+			Kit.said("a missing screen stopped the run: " + why);
 		});
 		Kit.passed("Clicks");
 	}
