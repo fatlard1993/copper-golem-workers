@@ -3,6 +3,11 @@
 		"Copper golems sort properly: they remember which chest holds what, carry whole stacks, file an item with no chest of its own beside the things most like it, and open only what their owner may."
 	],
 	"versions": {
+		"1.1.5": [
+			"A golem trades what it holds, on Player Trade's screen where it is installed.",
+			"A golem shows a screen written as a data file.",
+			"Needs Pandorical 15.45.1, for trade and show."
+		],
 		"1.1.4": [
 			"A golem turns to a statue to carry, program and all.",
 			"A defender and a combat robot among the examples.",
