@@ -75,7 +75,7 @@ public final class ProgramScreen {
 
 	/** The colour down the edge of a step, by what kind of thing it does. */
 	private static final Map<String, String> ACCENT = Map.ofEntries(
-		Map.entry("take", "#4A90D9"), Map.entry("put", "#4A90D9"), Map.entry("give", "#4A90D9"), Map.entry("sort", "#4A90D9"), Map.entry("throw", "#4A90D9"), Map.entry("pick up", "#4A90D9"),
+		Map.entry("take", "#4A90D9"), Map.entry("put", "#4A90D9"), Map.entry("give", "#4A90D9"), Map.entry("trade", "#4A90D9"), Map.entry("sort", "#4A90D9"), Map.entry("throw", "#4A90D9"), Map.entry("pick up", "#4A90D9"),
 		Map.entry("use on", "#D94A4A"),
 		Map.entry("use", "#D94A4A"), Map.entry("attack", "#D94A4A"),
 		Map.entry("break", "#B07A3A"), Map.entry("place", "#B07A3A"), Map.entry("place on", "#B07A3A"),
@@ -86,7 +86,7 @@ public final class ProgramScreen {
 
 	/** A verb's own words, a darker shade of its accent: the accent itself is too light to read on the panel. */
 	private static final Map<String, String> INKS = Map.ofEntries(
-		Map.entry("take", "#FF2A5FA0"), Map.entry("put", "#FF2A5FA0"), Map.entry("give", "#FF2A5FA0"), Map.entry("sort", "#FF2A5FA0"), Map.entry("throw", "#FF2A5FA0"), Map.entry("pick up", "#FF2A5FA0"),
+		Map.entry("take", "#FF2A5FA0"), Map.entry("put", "#FF2A5FA0"), Map.entry("give", "#FF2A5FA0"), Map.entry("trade", "#FF2A5FA0"), Map.entry("sort", "#FF2A5FA0"), Map.entry("throw", "#FF2A5FA0"), Map.entry("pick up", "#FF2A5FA0"),
 		Map.entry("use on", "#FFA02828"),
 		Map.entry("use", "#FFA02828"), Map.entry("attack", "#FFA02828"),
 		Map.entry("break", "#FF7A5020"), Map.entry("place", "#FF7A5020"), Map.entry("place on", "#FF7A5020"),

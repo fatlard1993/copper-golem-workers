@@ -88,6 +88,29 @@ public final class Clicks implements FabricClientGameTest {
 
 			check(click(session, plain) == InteractionResult.PASS, "a golem with no on click took a plain click from the game");
 			Kit.said("a golem with no on click left the click to the game");
+
+			// A trade, with no trade screen installed: the price comes out of the player's hand, the rest stays there.
+			CopperGolem trader = Kit.ask(session, server -> {
+				ServerLevel level = server.overworld();
+				CopperGolem golem = Kit.golem(level, shop.blockPosition().offset(-4, 0, -3));
+				golem.setAttached(Owners.OWNER, session.player().getUUID());
+				golem.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND));
+				Program.Parsed parsed = Program.parse("on click with emerald\ntrade diamond for 2 emerald\nend\nwait 20");
+				check(parsed.ok(), "the trader does not parse: " + parsed.problems());
+				Programs.assign(golem, parsed.program());
+				session.player().getInventory().clearContent();
+				session.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, 3));
+				check(!PandoricalApi.trades().available(session.player()), "a trade screen is installed: this checks the hand-to-hand trade");
+				return golem;
+			});
+			session.waitTicks(40);
+			check(click(session, trader) != InteractionResult.PASS, "the trader left a click with emeralds to the game");
+			int swapped = Kit.waitFor(session, 300, () -> Kit.ask(session, server -> session.player().getInventory().countItem(Items.DIAMOND) == 1));
+			check(swapped > 0, "no trade; last failure " + Kit.ask(session, server -> Programs.lastFailure(trader)));
+			check(Kit.ask(session, server -> session.player().getInventory().countItem(Items.EMERALD) == 1), "the player did not keep the third emerald");
+			check(Kit.ask(session, server -> trader.getMainHandItem().is(Items.EMERALD) && trader.getMainHandItem().getCount() == 2),
+				"the trader holds " + Kit.ask(session, server -> trader.getMainHandItem()));
+			Kit.said("a trade took two emeralds from the player's hand for the diamond in " + swapped + " ticks");
 		});
 		Kit.passed("Clicks");
 	}

@@ -134,6 +134,8 @@ end
 
 Inside, `clicker` is the player who clicked. `look at clicker` faces them; `take <item> from clicker` takes what they hold into the golem's empty hand, a payment; `give <item> to clicker` hands over what the golem holds, walking up to them first (`put <item> into clicker` says the same). `if clicker holding <item>` asks what is in their hand.
 
+`trade <item> for [count] <item>` sells what the golem holds: `trade diamond for 2 emerald`. With [Player Trade](https://github.com/fatlard1993/player-trade) installed it opens the trade screen, the golem's diamond on its side, and the golem accepts once the player has put two emeralds on theirs; anything past the price goes back to them. Without it, the two emeralds come out of the player's hand. With Player Trade, a `give` shows its item on that screen as a gift to accept, too. Turned down, closed or walked away from, the golem keeps what it offered and the run stops, as a failed step does.
+
 `ask <words>` puts a question on the player's screen with a button for each `choice <words>` line down to its `end`, and runs the lines under the button pressed. An ask with no choices shows one OK button, to tell them something. The golem waits for an answer, facing them, for up to two minutes; closed, walked more than 8 blocks away from, or left unanswered, it goes on past the `end`. What an ask or a choice says keeps its capital letters.
 
 While one player's click runs, another's click is taken and nothing done with it. `on click` goes on its own, never inside a repeat, an if, or another on click.
