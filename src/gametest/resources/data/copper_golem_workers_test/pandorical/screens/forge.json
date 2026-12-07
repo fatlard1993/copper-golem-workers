@@ -1,0 +1,11 @@
+{
+  "title": "The Forge",
+  "width": 200,
+  "height": 90,
+  "components": [
+    { "id": "bg", "type": "panel", "x": 0, "y": 0, "w": 200, "h": 90, "props": { "border": "beveled" } },
+    { "id": "hello", "type": "text", "x": 10, "y": 12, "props": { "text": "Welcome, {clicker}. {worker} has a diamond for you." } },
+    { "id": "take", "type": "button", "x": 10, "y": 60, "w": 85, "h": 20, "props": { "label": "Take it" } },
+    { "id": "leave", "type": "button", "x": 105, "y": 60, "w": 85, "h": 20, "props": { "label": "Not now" } }
+  ]
+}

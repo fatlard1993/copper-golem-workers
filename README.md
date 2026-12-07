@@ -138,6 +138,18 @@ Inside, `clicker` is the player who clicked. `look at clicker` faces them; `take
 
 `ask <words>` puts a question on the player's screen with a button for each `choice <words>` line down to its `end`, and runs the lines under the button pressed. An ask with no choices shows one OK button, to tell them something. The golem waits for an answer, facing them, for up to two minutes; closed, walked more than 8 blocks away from, or left unanswered, it goes on past the `end`. What an ask or a choice says keeps its capital letters.
 
+`show <screen>` opens a screen you write yourself, as a JSON file in a datapack: `show mypack:forge` opens `data/mypack/pandorical/screens/forge.json`. Each `choice` under it names one of the screen's buttons by its id, and runs when that button is pressed; a button no choice names, or the screen closed, goes on past the `end`, as an ask does. `{clicker}` and `{worker}` in the screen's text become the player's name and the golem's. The file format is in [Pandorical's guide](https://github.com/fatlard1993/pandorical/blob/main/DEVELOPMENT.md#screen-files).
+
+```
+on click
+  show mypack:forge
+  choice take
+    give diamond to clicker
+  choice leave
+  end
+end
+```
+
 While one player's click runs, another's click is taken and nothing done with it. `on click` goes on its own, never inside a repeat, an if, or another on click.
 
 ### When It Runs

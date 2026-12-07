@@ -82,7 +82,7 @@ public final class ProgramScreen {
 		Map.entry("walk", "#5AAA5A"), Map.entry("look", "#5AAA5A"), Map.entry("wait", "#8A8A8A"), Map.entry("statue", "#8A8A8A"),
 		Map.entry("repeat", "#9A5AD9"), Map.entry("if", "#9A5AD9"), Map.entry("else", "#9A5AD9"), Map.entry("end", "#9A5AD9"),
 		Map.entry("when", "#C8A020"), Map.entry("while", "#C8A020"),
-		Map.entry("on click", "#3AA8A8"), Map.entry("ask", "#3AA8A8"), Map.entry("choice", "#3AA8A8"), Map.entry("say", "#3AA8A8"));
+		Map.entry("on click", "#3AA8A8"), Map.entry("ask", "#3AA8A8"), Map.entry("show", "#3AA8A8"), Map.entry("choice", "#3AA8A8"), Map.entry("say", "#3AA8A8"));
 
 	/** A verb's own words, a darker shade of its accent: the accent itself is too light to read on the panel. */
 	private static final Map<String, String> INKS = Map.ofEntries(
@@ -93,7 +93,7 @@ public final class ProgramScreen {
 		Map.entry("walk", "#FF2F7A2F"), Map.entry("look", "#FF2F7A2F"), Map.entry("wait", "#FF555555"), Map.entry("statue", "#FF555555"),
 		Map.entry("repeat", "#FF6A2FA0"), Map.entry("if", "#FF6A2FA0"), Map.entry("else", "#FF6A2FA0"), Map.entry("end", "#FF6A2FA0"),
 		Map.entry("when", "#FF8A6A00"), Map.entry("while", "#FF8A6A00"),
-		Map.entry("on click", "#FF1F6F6F"), Map.entry("ask", "#FF1F6F6F"), Map.entry("choice", "#FF1F6F6F"), Map.entry("say", "#FF1F6F6F"));
+		Map.entry("on click", "#FF1F6F6F"), Map.entry("ask", "#FF1F6F6F"), Map.entry("show", "#FF1F6F6F"), Map.entry("choice", "#FF1F6F6F"), Map.entry("say", "#FF1F6F6F"));
 
 	/** Every verb a step can show without a colour and an ink of its own; none, or the screen draws it in grey. */
 	static java.util.Set<String> uncoloured(java.util.Collection<String> verbs) {
@@ -463,10 +463,11 @@ public final class ProgramScreen {
 			case "repeat" -> "Run the steps between this and its end a number of times";
 			case "if" -> "Run the steps between this and its else or end only when something holds: a block is or has something, is grown, full or empty, powered, someone is near, day, raining, hurt; or not";
 			case "else" -> "Inside an if: the steps after this run when it does not hold";
-			case "end" -> "Where a repeat, an if, an ask or an on click ends";
+			case "end" -> "Where a repeat, an if, an ask, a show or an on click ends";
 			case "on click" -> "The steps between this and its end run when a player right-clicks it, any player; with an item, only for one holding that. Sneak with an empty hand to open its programs, as ever";
 			case "ask" -> "Ask the player who clicked, on a screen: a button for each choice between this and its end";
-			case "choice" -> "Inside an ask: one button, and the steps after it run when it is pressed";
+			case "show" -> "Show the player who clicked a screen written as a data file, data/<namespace>/pandorical/screens/<name>.json; a choice naming a button runs when it is pressed";
+			case "choice" -> "Inside an ask: one button, and the steps after it run when it is pressed. Inside a show: the button it names";
 			default -> "Add a " + verb + " step at the end";
 		};
 	}
