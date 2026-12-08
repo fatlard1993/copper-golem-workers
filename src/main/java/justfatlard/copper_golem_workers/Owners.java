@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
  * with an empty hand while nobody owns it. One somebody owns stays theirs, and its owner doing the
  * same opens its programs ({@link ProgramScreen}), whose Record button becomes it ({@link Possession});
  * on a client without the screen, it becomes it straight away. A golem nobody owns is nobody: it opens
- * only what is open to everyone.
+ * only what is open to everyone. A baby (baby-golems) is nobody's worker until it is grown.
  */
 public final class Owners {
 	private Owners() {}
@@ -31,6 +31,8 @@ public final class Owners {
 
 	/** lead-line's rope ends: copper golems, invisible and thoughtless, that are nobody's worker. */
 	private static final String ROPE_HOLDER_TAG = "fence-posts.lead";
+	/** baby-golems' babies: too young to work until they are grown. */
+	private static final String BABY_TAG = "baby-golems.baby";
 
 	/** The player building a golem right now, while their block goes down. */
 	private static final ThreadLocal<@Nullable ServerPlayer> BUILDER = new ThreadLocal<>();
@@ -40,7 +42,11 @@ public final class Owners {
 	}
 
 	public static boolean isWorker(Entity entity) {
-		return entity instanceof CopperGolem && !entity.entityTags().contains(ROPE_HOLDER_TAG);
+		return entity instanceof CopperGolem && !entity.entityTags().contains(ROPE_HOLDER_TAG) && !isBaby(entity);
+	}
+
+	private static boolean isBaby(Entity entity) {
+		return entity.entityTags().contains(BABY_TAG);
 	}
 
 	/** Runs {@code placing} with {@code player} as whoever builds a golem it completes. */
@@ -62,6 +68,13 @@ public final class Owners {
 
 	static void register() {
 		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+			if (hand == InteractionHand.MAIN_HAND && entity instanceof CopperGolem && isBaby(entity)
+					&& player.isShiftKeyDown() && player.getMainHandItem().isEmpty()) {
+				if (!(player instanceof ServerPlayer server)) return InteractionResult.SUCCESS;
+				server.sendOverlayMessage(Component.translatableWithFallback(
+					"message.copper-golem-workers-justfatlard.too_young", "This copper golem is too young to work"));
+				return InteractionResult.SUCCESS_SERVER;
+			}
 			if (hand != InteractionHand.MAIN_HAND || !(entity instanceof CopperGolem golem) || !isWorker(golem)) return InteractionResult.PASS;
 			// A plain click is the program's when it says what a click does, anyone's click; otherwise the game's.
 			if (!player.isShiftKeyDown()) {

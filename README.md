@@ -16,7 +16,7 @@ The copper golem's sorting is a good idea done blind. It carries an item to the 
 
 ## Who It Works For
 
-A copper golem works for the player who built it. A golem nobody owns (built by a dispenser, or there before this mod) is claimed by the first player to **sneak and right-click it with an empty hand**. Doing that to your own golem opens its programs; to anyone else's, it tells you whose it is.
+A copper golem works for the player who built it. A golem nobody owns (built by a dispenser, or there before this mod) is claimed by the first player to **sneak and right-click it with an empty hand**. Doing that to your own golem opens its programs; to anyone else's, it tells you whose it is. A baby copper golem, from [Baby Golems](https://github.com/fatlard1993/baby-golems), is too young to work: it can be neither claimed nor programmed until it is grown.
 
 A golem opens what its owner may open, and nothing more:
 
