@@ -2,8 +2,10 @@ package justfatlard.copper_golem_workers;
 
 import java.util.List;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import justfatlard.pandorical.program.Program;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
@@ -34,47 +36,55 @@ final class GolemCommand {
 			net.minecraft.commands.Commands.literal("golem").then(net.minecraft.commands.Commands.literal("program")
 				.executes(GolemCommand::show)
 				.then(net.minecraft.commands.Commands.literal("set")
-					.then(net.minecraft.commands.Commands.argument("steps", StringArgumentType.greedyString()).executes(GolemCommand::set)))
+					.then(net.minecraft.commands.Commands.argument("steps", StringArgument.greedyString()).executes(GolemCommand::set)))
 				.then(net.minecraft.commands.Commands.literal("edit").executes(GolemCommand::edit))
 				.then(net.minecraft.commands.Commands.literal("use")
-					.then(net.minecraft.commands.Commands.argument("name", StringArgumentType.greedyString())
-						.suggests((context, builder) -> names(context.getSource(), true, builder)).executes(GolemCommand::use)))
+					.then(net.minecraft.commands.Commands.argument("name", StringArgument.greedyString())
+						.suggests(NAMES_WITH_SORT).executes(GolemCommand::use)))
 				.then(net.minecraft.commands.Commands.literal("delete")
-					.then(net.minecraft.commands.Commands.argument("name", StringArgumentType.greedyString())
-						.suggests((context, builder) -> names(context.getSource(), false, builder)).executes(GolemCommand::delete)))
+					.then(net.minecraft.commands.Commands.argument("name", StringArgument.greedyString())
+						.suggests(OWN_NAMES).executes(GolemCommand::delete)))
 				.then(net.minecraft.commands.Commands.literal("clear").executes(GolemCommand::clear))
 				.then(net.minecraft.commands.Commands.literal("keep")
-					.then(net.minecraft.commands.Commands.argument("offer", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(GolemCommand::keep))))
+					.then(net.minecraft.commands.Commands.argument("offer", net.minecraft.commands.arguments.StringArgument.word()).executes(GolemCommand::keep))))
 			.then(net.minecraft.commands.Commands.literal("programs").executes(GolemCommand::list))
 			// The server's shelf and sharing, for players without the screen.
 			.then(net.minecraft.commands.Commands.literal("share")
 				.then(net.minecraft.commands.Commands.literal("server")
-					.then(net.minecraft.commands.Commands.argument("name", StringArgumentType.greedyString())
-						.suggests((context, builder) -> names(context.getSource(), false, builder)).executes(GolemCommand::publish)))
+					.then(net.minecraft.commands.Commands.argument("name", StringArgument.greedyString())
+						.suggests(OWN_NAMES).executes(GolemCommand::publish)))
 				.then(net.minecraft.commands.Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
-					.then(net.minecraft.commands.Commands.argument("name", StringArgumentType.greedyString())
-						.suggests((context, builder) -> names(context.getSource(), false, builder)).executes(GolemCommand::share))))
+					.then(net.minecraft.commands.Commands.argument("name", StringArgument.greedyString())
+						.suggests(OWN_NAMES).executes(GolemCommand::share))))
 			.then(net.minecraft.commands.Commands.literal("shelf").executes(GolemCommand::shelf)
 				.then(net.minecraft.commands.Commands.literal("use")
-					.then(net.minecraft.commands.Commands.argument("name", StringArgumentType.greedyString())
-						.suggests((context, builder) -> shelved(context.getSource(), builder)).executes(GolemCommand::shelfUse)))
+					.then(net.minecraft.commands.Commands.argument("name", StringArgument.greedyString())
+						.suggests(SHELVED).executes(GolemCommand::shelfUse)))
 				.then(net.minecraft.commands.Commands.literal("copy")
-					.then(net.minecraft.commands.Commands.argument("name", StringArgumentType.greedyString())
-						.suggests((context, builder) -> shelved(context.getSource(), builder)).executes(GolemCommand::shelfCopy)))
+					.then(net.minecraft.commands.Commands.argument("name", StringArgument.greedyString())
+						.suggests(SHELVED).executes(GolemCommand::shelfCopy)))
 				.then(net.minecraft.commands.Commands.literal("remove")
-					.then(net.minecraft.commands.Commands.argument("name", StringArgumentType.greedyString())
-						.suggests((context, builder) -> shelved(context.getSource(), builder)).executes(GolemCommand::shelfRemove))))));
+					.then(net.minecraft.commands.Commands.argument("name", StringArgument.greedyString())
+						.suggests(SHELVED).executes(GolemCommand::shelfRemove))))));
 	}
 
-	private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> shelved(
-			CommandSourceStack source, com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
-		for (Shelf.Shared shared : Shelf.all(source.getServer())) builder.suggest(shared.name());
+	/** The server's shared programs by name. */
+	private static final SuggestionProvider<CommandSourceStack> SHELVED = SuggestionProviders.serverOnly((server, context, builder) -> {
+		for (Shelf.Shared shared : Shelf.all(server)) builder.suggest(shared.name());
 		return builder.buildFuture();
-	}
+	});
+
+	/** The asking player's programs, the built-in sort among them. */
+	private static final SuggestionProvider<CommandSourceStack> NAMES_WITH_SORT = SuggestionProviders.serverOnly(
+		(server, context, builder) -> names(context.getSource().entity(), true, builder));
+
+	/** The asking player's own programs. */
+	private static final SuggestionProvider<CommandSourceStack> OWN_NAMES = SuggestionProviders.serverOnly(
+		(server, context, builder) -> names(context.getSource().entity(), false, builder));
 
 	/** The server's program of this name, case aside: the first, where two people shared one of a name. */
 	private static Shelf.@Nullable Shared shelfNamed(CommandContext<CommandSourceStack> context) {
-		String name = StringArgumentType.getString(context, "name").strip();
+		String name = StringArgument.getString(context, "name").strip();
 		for (Shelf.Shared shared : Shelf.all(context.getSource().getServer())) {
 			if (shared.name().equalsIgnoreCase(name)) return shared;
 		}
@@ -142,7 +152,7 @@ final class GolemCommand {
 	private static int publish(CommandContext<CommandSourceStack> context) {
 		ServerPlayer player = context.getSource().getPlayer();
 		if (player == null) return 0;
-		Library.Saved saved = named(player, StringArgumentType.getString(context, "name"), false);
+		Library.Saved saved = named(player, StringArgument.getString(context, "name"), false);
 		if (saved == null) {
 			context.getSource().sendFailure(Component.literal("You have no program of that name to share; Sort is built in"));
 			return 0;
@@ -161,7 +171,7 @@ final class GolemCommand {
 		ServerPlayer player = context.getSource().getPlayer();
 		if (player == null) return 0;
 		ServerPlayer other = net.minecraft.commands.arguments.EntityArgument.getPlayer(context, "player");
-		Library.Saved saved = named(player, StringArgumentType.getString(context, "name"), true);
+		Library.Saved saved = named(player, StringArgument.getString(context, "name"), true);
 		if (saved == null || other == player) {
 			context.getSource().sendFailure(Component.literal(other == player ? "That is you" : "You have no program of that name: /golem programs lists them"));
 			return 0;
@@ -172,9 +182,8 @@ final class GolemCommand {
 	}
 
 	private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> names(
-			CommandSourceStack source, boolean withSort, com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
-		ServerPlayer player = source.getPlayer();
-		if (player != null) {
+			@Nullable Entity asker, boolean withSort, com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+		if (asker instanceof ServerPlayer player) {
 			for (Library.Saved saved : withSort ? Library.all(player) : Library.own(player)) builder.suggest(saved.name());
 		}
 		return builder.buildFuture();
@@ -200,7 +209,7 @@ final class GolemCommand {
 	private static int use(CommandContext<CommandSourceStack> context) {
 		CopperGolem golem = ownGolem(context.getSource());
 		if (golem == null) return 0;
-		Library.Saved saved = named(context.getSource().getPlayer(), StringArgumentType.getString(context, "name"), true);
+		Library.Saved saved = named(context.getSource().getPlayer(), StringArgument.getString(context, "name"), true);
 		if (saved == null) {
 			context.getSource().sendFailure(Component.translatableWithFallback(
 				"command.copper-golem-workers-justfatlard.no_such", "You have no program of that name: /golem programs lists them"));
@@ -217,7 +226,7 @@ final class GolemCommand {
 	private static int delete(CommandContext<CommandSourceStack> context) {
 		ServerPlayer player = context.getSource().getPlayer();
 		if (player == null) return 0;
-		Library.Saved saved = named(player, StringArgumentType.getString(context, "name"), false);
+		Library.Saved saved = named(player, StringArgument.getString(context, "name"), false);
 		if (saved == null) {
 			context.getSource().sendFailure(Component.translatableWithFallback(
 				"command.copper-golem-workers-justfatlard.no_such_own", "You have no program of that name to delete; Sort is built in"));
@@ -254,7 +263,7 @@ final class GolemCommand {
 	private static int keep(CommandContext<CommandSourceStack> context) {
 		ServerPlayer player = context.getSource().getPlayer();
 		if (player == null) return 0;
-		if (Sharing.keep(player, com.mojang.brigadier.arguments.StringArgumentType.getString(context, "offer"))) return 1;
+		if (Sharing.keep(player, net.minecraft.commands.arguments.StringArgument.getString(context, "offer"))) return 1;
 		context.getSource().sendFailure(Component.literal("That offer has run out, or was answered"));
 		return 0;
 	}
@@ -262,7 +271,7 @@ final class GolemCommand {
 	private static int set(CommandContext<CommandSourceStack> context) {
 		CopperGolem golem = ownGolem(context.getSource());
 		if (golem == null) return 0;
-		Program.Parsed parsed = Program.parse(StringArgumentType.getString(context, "steps"));
+		Program.Parsed parsed = Program.parse(StringArgument.getString(context, "steps"));
 		if (!parsed.ok()) {
 			for (Program.Problem problem : parsed.problems()) {
 				context.getSource().sendFailure(Component.literal(problem.message()));

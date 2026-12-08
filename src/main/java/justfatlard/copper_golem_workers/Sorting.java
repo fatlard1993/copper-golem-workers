@@ -17,6 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.behavior.BehaviorUtils;
@@ -70,6 +71,15 @@ public final class Sorting extends TransportItemsBetweenContainers {
 	private static final int MOST_VISITS = 24;
 
 	private enum Job { TAKE, PUT, RETURN }
+
+	/**
+	 * The target's container as it stands now, a double chest whole. A target whose block has
+	 * gone since it was chosen is an empty container: nothing to take, nowhere to put.
+	 */
+	private static Container containerOf(PathfinderMob body, Target at) {
+		Container container = at.at().getBlockEntityContainer(body.level());
+		return container != null ? container : new SimpleContainer(0);
+	}
 
 	private record Target(GlobalPos key, TransportItemTarget at, Job job) {
 		BlockPos pos() {
@@ -243,7 +253,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 
 	/** Which of vanilla's animations to play, decided as the lid opens. */
 	private ContainerInteractionState whatWillHappen(ServerLevel level, CopperGolem golem, Target at, long now) {
-		Container container = at.at().container();
+		Container container = containerOf(golem, at);
 		return switch (at.job()) {
 			case TAKE -> Containers.firstSlot(container, stack -> !this.isHomeless(stack.getItem(), now)) >= 0
 				? ContainerInteractionState.PICKUP_ITEM : ContainerInteractionState.PICKUP_NO_ITEM;
@@ -259,7 +269,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 	}
 
 	private void take(CopperGolem golem, Target at, long now) {
-		Container container = at.at().container();
+		Container container = containerOf(golem, at);
 		int slot = Containers.firstSlot(container, stack -> !this.isHomeless(stack.getItem(), now));
 		if (slot < 0) {
 			this.passOver.put(at.key(), now + PASS_OVER_FOR);
@@ -276,7 +286,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 
 	private void put(ServerLevel level, CopperGolem golem, Target at, long now) {
 		if (this.showing != ContainerInteractionState.PLACE_ITEM) return;
-		Container container = at.at().container();
+		Container container = containerOf(golem, at);
 		ItemStack left = Containers.insert(container, golem.getMainHandItem());
 		golem.setItemSlot(EquipmentSlot.MAINHAND, left);
 		Ledger.look(golem, at.key(), container, now);
@@ -285,7 +295,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 	}
 
 	private void putBack(CopperGolem golem, Target at, long now) {
-		Container container = at.at().container();
+		Container container = containerOf(golem, at);
 		ItemStack held = golem.getMainHandItem();
 		this.homeless.put(held.getItem(), now + HOMELESS_FOR);
 		ItemStack left = Containers.insert(container, held);
@@ -447,7 +457,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 	private void letGo(PathfinderMob body) {
 		Target at = this.target;
 		if (at != null && body instanceof CopperGolem golem) {
-			Container container = at.at().container();
+			Container container = containerOf(golem, at);
 			if (container.getEntitiesWithContainerOpen().contains(golem)) container.stopOpen(golem);
 		}
 		this.target = null;

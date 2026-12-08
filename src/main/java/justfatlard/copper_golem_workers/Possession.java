@@ -321,7 +321,8 @@ public final class Possession {
 				"message.copper-golem-workers-justfatlard.locked", "Locked against this golem"));
 			return InteractionResult.FAIL;
 		}
-		Container container = target.container();
+		Container container = target.getBlockEntityContainer(level);
+		if (container == null) return InteractionResult.FAIL;
 		ItemStack held = player.getMainHandItem();
 		int hand = player.getInventory().getSelectedSlot();
 		if (held.isEmpty()) {
