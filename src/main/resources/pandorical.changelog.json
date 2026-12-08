@@ -3,6 +3,9 @@
 		"Copper golems sort properly: they remember which chest holds what, carry whole stacks, file an item with no chest of its own beside the things most like it, and open only what their owner may."
 	],
 	"versions": {
+		"1.1.6": [
+			"A baby copper golem is too young to work: it cannot be claimed or programmed until grown."
+		],
 		"1.1.5": [
 			"A golem trades what it holds, on Player Trade's screen where it is installed.",
 			"A golem shows a screen written as a data file.",
