@@ -874,7 +874,7 @@ public final class ProgramScreen {
 
 	/** A colour as an accent: a dye's own, or copper for none. */
 	private static String hex(@Nullable DyeColor colour) {
-		return colour == null ? COPPER : String.format("#%06X", colour.getTextureDiffuseColor() & 0xFFFFFF);
+		return colour == null ? COPPER : String.format("#%06X", net.minecraft.util.CommonColors.TEXTURE_TINT_COLORS.pick(colour) & 0xFFFFFF);
 	}
 
 	private static int number(@Nullable String word, int otherwise) {
