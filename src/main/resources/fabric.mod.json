@@ -38,7 +38,8 @@
 	"suggests": {
 		"chest-utils": "*",
 		"moredoor-justfatlard": "*",
-		"stackz": "*"
+		"stackz": "*",
+		"village-quests-justfatlard": "*"
 	},
 	"custom": {
 		"modmenu": {
