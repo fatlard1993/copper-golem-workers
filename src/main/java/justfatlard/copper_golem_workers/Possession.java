@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import justfatlard.pandorical.api.PandoricalApi;
 import justfatlard.pandorical.program.ItemMatch;
 import justfatlard.pandorical.program.Program;
 import justfatlard.pandorical.program.Step;
@@ -139,11 +140,18 @@ public final class Possession {
 
 	static void register() {
 		ServerTickEvents.END_SERVER_TICK.register(Possession::tick);
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> finish(handler.getPlayer(), true, false));
-		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> recover(handler.getPlayer()));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			finish(handler.getPlayer(), true, false);
+			// After finish, which can put a player still held at the gate on the list.
+			ARRIVING.remove(handler.getPlayer().getUUID());
+		});
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> arrived(handler.getPlayer()));
+		ServerTickEvents.END_SERVER_TICK.register(Possession::letIn);
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			for (ServerPlayer player : server.getPlayerList().getPlayers()) finish(player, true, false);
 		});
+		// A singleplayer world opened after this one has none of this one's arrivals.
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> ARRIVING.clear());
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
 			!(entity instanceof ServerPlayer player && isPossessing(player)) && !(entity instanceof CopperGolem golem && isPossessed(golem)));
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
@@ -450,11 +458,49 @@ public final class Possession {
 		if (reopenOn != null) ProgramScreen.recorded(player, reopenOn, reopenWith);
 	}
 
-	/** Gives back whatever a stash holds: at the end of a recording, or at the next join after a crash. */
+	/**
+	 * Players with a stash still to give back, waiting until nothing holds them at the gate. Giving it
+	 * back moves them to where they stood before they became the golem, and moving somebody held in
+	 * spawn-lock's pen pulls them out of it.
+	 */
+	private static final Set<UUID> ARRIVING = new java.util.HashSet<>();
+
+	/**
+	 * Somebody joined: a stash left by a crash or a disconnect mid-recording is given back on a later
+	 * tick, once nothing holds them. Never here, in the join itself: whatever holds them may not have
+	 * said so yet, since the order join handlers run in is nobody's to choose.
+	 */
+	public static void arrived(ServerPlayer player) {
+		becomeYourself(player);
+		if (player.hasAttached(STASH)) ARRIVING.add(player.getUUID());
+	}
+
+	private static void letIn(MinecraftServer server) {
+		if (ARRIVING.isEmpty()) return;
+		for (UUID id : List.copyOf(ARRIVING)) {
+			ServerPlayer player = server.getPlayerList().getPlayer(id);
+			if (player == null) {
+				ARRIVING.remove(id);
+				continue;
+			}
+			if (PandoricalApi.isHeld(player)) continue;
+			ARRIVING.remove(id);
+			recover(player);
+		}
+	}
+
+	/**
+	 * Gives back whatever a stash holds: at the end of a recording, or after a join once the player is
+	 * free to play. A player held at the gate keeps their stash until they are let in.
+	 */
 	private static void recover(ServerPlayer player) {
 		Stash stash = player.getAttached(STASH);
 		becomeYourself(player);
 		if (stash == null) return;
+		if (PandoricalApi.isHeld(player)) {
+			ARRIVING.add(player.getUUID());
+			return;
+		}
 		Inventory inventory = player.getInventory();
 		for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
 			ItemStack mine = slot < stash.items().size() ? stash.items().get(slot) : ItemStack.EMPTY;
