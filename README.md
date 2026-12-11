@@ -167,7 +167,7 @@ A step it cannot do stops the run: it puffs smoke, puts back whatever it was car
 
 ### Showing It
 
-**Press Record in your golem's programs and you become it** for a minute: its size, its reach, holding only what it holds. Everything you do is written down as a step: open a container to take its first stack or put yours, throw what you hold with the drop key, place, break, use a button or lever, step on a pressure plate. `use on` is written in by hand. Hold sneak to finish, and you are back where you stood with everything you had, looking at what you showed it: a new program, its steps ready to change, run or build on. Your things are kept safe meanwhile, even through a crash.
+**Press Record in your golem's programs and you become it** for a minute: its size, its reach, holding only what it holds. Everything you do is written down as a step: open a container to take its first stack or put yours, throw what you hold with the drop key, place, break, use a button or lever, step on a pressure plate. `use on` is written in by hand. Hold sneak to finish, and you are back where you stood with everything you had, looking at what you showed it: a new program, its steps ready to change, run or build on. Your things are kept safe meanwhile, even through a crash: you get them back, where you stood, the next time you join, once nothing is holding you at the gate (a server password pen, say).
 
 On a client without the program screen, sneaking and right-clicking your own golem with an empty hand becomes it straight away, and what you showed it comes back in chat.
 
