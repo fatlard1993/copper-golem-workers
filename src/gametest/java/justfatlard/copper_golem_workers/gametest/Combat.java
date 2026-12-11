@@ -130,10 +130,12 @@ public final class Combat implements FabricClientGameTest {
 			check(fought > 0, "the woken robot did not kill the husk: " + state(session, awake, second));
 			Kit.said("a placed statue woke as its placer's robot, sword in hand, and killed the husk in " + fought + " ticks");
 
-			BlockPos frozen = Kit.ask(session, server -> freezer.blockPosition());
-			int statued = Kit.waitFor(session, 600, () -> Kit.ask(session, server ->
-				server.overworld().getBlockState(frozen).is(net.minecraft.tags.BlockTags.COPPER_GOLEM_STATUES)));
-			check(statued > 0, "a program's statue step left no statue: " + Kit.ask(session, server -> Programs.lastFailure(freezer)));
+			// Where it stands when its step comes, asked each time: a golem still about may yet move.
+			int statued = Kit.waitFor(session, 600, () -> Kit.ask(session, server -> freezer.isRemoved()
+				&& server.overworld().getBlockState(freezer.blockPosition()).is(net.minecraft.tags.BlockTags.COPPER_GOLEM_STATUES)));
+			check(statued > 0, "a program's statue step left no statue: " + Kit.ask(session, server -> "golem "
+				+ (freezer.isRemoved() ? "gone" : "still about") + " at " + freezer.blockPosition().toShortString() + ", which holds "
+				+ server.overworld().getBlockState(freezer.blockPosition()) + ", last failure " + Programs.lastFailure(freezer)));
 			Kit.said("a program's statue step turned its golem to a statue");
 		});
 		Kit.passed("Combat");
