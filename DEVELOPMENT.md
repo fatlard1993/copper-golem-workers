@@ -38,6 +38,7 @@ runs programs, NPCs included. This mod is the golem's side of it.
 | `ProgramScreen` | the Pandorical screen: the library's chips, blocks view and text view |
 | `GolemCommand` | `/golem program` (show, set, edit, use, delete, clear, keep), `/golem programs`, `/golem share` and `/golem shelf` |
 | `Sharing`, `Shelf` | offering a program to a player as a notice, the one-line text form; the server's shelf of shared programs, kept on the overworld |
+| `integration/GolemLessons` | with Village Quests loaded, the toolsmith's seven lessons through its `LessonApi`; a lesson about something built rather than carried checks the player's saved programs, their golems within 16 blocks or a statue in their inventory (`Statues.programOn`) |
 
 `CopperGolemAiMixin` swaps the sorter in where the golem's brain is built,
 handing `Sorting` vanilla's animation callbacks unchanged. `Sorting` extends

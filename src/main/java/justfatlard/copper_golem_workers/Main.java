@@ -42,6 +42,11 @@ public class Main implements ModInitializer {
 		Sharing.register();
 		Rods.register();
 		Statues.register();
+		// Isolated in its own class and only reached from here: it refers to Village Quests types
+		// directly, so it must not load without that mod.
+		if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("village-quests-justfatlard")) {
+			justfatlard.copper_golem_workers.integration.GolemLessons.register();
+		}
 		LOGGER.info("[{}] Copper golems at work", MOD_ID);
 	}
 }

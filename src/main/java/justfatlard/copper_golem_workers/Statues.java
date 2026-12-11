@@ -147,6 +147,14 @@ public final class Statues {
 		golem.setPersistenceRequired();
 	}
 
+	/** The program a statue made by {@link #become} carries, or null: another item, a statue of a sorter, or one the game made. */
+	public static Library.@Nullable Saved programOn(ItemStack stack) {
+		if (!isStatue(stack)) return null;
+		CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+		CompoundTag mine = data == null ? null : data.copyTag().getCompound(KEY).orElse(null);
+		return mine == null ? null : mine.read("program", Library.Saved.CODEC).orElse(null);
+	}
+
 	private static boolean isMine(CopperGolemStatueBlockEntity statue) {
 		CustomData data = statue.components().get(DataComponents.CUSTOM_DATA);
 		return data != null && data.copyTag().contains(KEY);
