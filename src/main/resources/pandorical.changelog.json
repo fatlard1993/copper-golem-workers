@@ -3,6 +3,10 @@
 		"Copper golems sort properly: they remember which chest holds what, carry whole stacks, file an item with no chest of its own beside the things most like it, and open only what their owner may."
 	],
 	"versions": {
+		"1.1.8": [
+			"A player who left in the middle of showing a golem what to do gets their things back once they are let in at the gate, instead of being moved out of the password pen as they join.",
+			"With Village Quests, a toolsmith teaches golem programs in seven short lessons, from recording your first to carrying a golem as a statue."
+		],
 		"1.1.7": [
 			"Runs on Minecraft 26.4, and builds against Fabric API 0.169.2 and Loader 0.20.1, the suite's pin; a golem headed for a chest that has since been broken finds it empty instead of working from the old chest's contents."
 		],
