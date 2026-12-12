@@ -289,7 +289,7 @@ take shears from nearest barrel; use on nearest sheep; put shears into nearest b
 
 ### Wheat Farm
 
-When some wheat is grown: that wheat cut, the wheat into the chest, a seed planted back where it grew and the rest of the seeds put away. Wheat still growing is left alone.
+When some wheat is grown: that wheat cut, the wheat into the chest, a seed planted back where it grew and the rest of the seeds put away. Wheat still growing is left alone. Water the field, as any field: dry farmland left bare turns back to dirt, sometimes before the golem is back from the chest with the seed.
 
 ```
 if nearest wheat is grown

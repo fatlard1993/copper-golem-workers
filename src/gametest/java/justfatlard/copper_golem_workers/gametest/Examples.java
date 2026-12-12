@@ -31,7 +31,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.SlabType;
 
 import static justfatlard.copper_golem_workers.gametest.Kit.check;
 
@@ -207,14 +209,23 @@ public final class Examples implements FabricClientGameTest {
 		golems.put("lamplighter", golem(level, session, e, "lamplighter"));
 
 		// A field five across with its chest off to one side: two crops grown, one at the far corner, the rest young.
+		// Watered, as a field is, from a slab-covered spring in its middle: dry farmland left bare turns back to dirt
+		// at its next random tick, and a cut crop's farmland is bare from the cut, through the walk to the chest, until
+		// the seed goes back in. Dry, about one run in ten lost a cut crop's farmland so, and the seed had nowhere to go.
 		BlockPos f = Kit.yard(level, origin.offset(-40, 0, 40), 6, 4);
 		BlockPos wheatChest = f.offset(-5, 0, -3);
 		Kit.chest(level, wheatChest);
+		BlockPos spring = f.offset(0, -1, 0);
+		// Stone under it too, the yard floating as it does: a top slab's water runs out of its open lower half.
+		level.setBlockAndUpdate(spring.below(), Blocks.STONE.defaultBlockState());
+		level.setBlockAndUpdate(spring, Blocks.SMOOTH_STONE_SLAB.defaultBlockState()
+			.setValue(SlabBlock.TYPE, SlabType.TOP).setValue(SlabBlock.WATERLOGGED, true));
 		List<BlockPos> ripe = List.of(f.offset(2, 0, 2), f.offset(-1, 0, 0));
 		List<BlockPos> young = new ArrayList<>();
 		for (int dx = -2; dx <= 2; dx++) {
 			for (int dz = -2; dz <= 2; dz++) {
 				BlockPos crop = f.offset(dx, 0, dz);
+				if (crop.below().equals(spring)) continue;
 				level.setBlockAndUpdate(crop.below(), Blocks.FARMLAND.defaultBlockState());
 				boolean grown = ripe.contains(crop);
 				level.setBlockAndUpdate(crop, ((CropBlock) Blocks.WHEAT).getStateForAge(grown ? 7 : 2));
@@ -330,7 +341,7 @@ public final class Examples implements FabricClientGameTest {
 				.append(contents(Kit.containerAt(level, scenes.woolChest))).append(", floor chest ").append(contents(Kit.containerAt(level, scenes.floorChest)))
 				.append(", sapling ").append(level.getBlockState(scenes.dirt.above()).getBlock())
 				.append("\n  wheat chest ").append(contents(Kit.containerAt(level, scenes.wheatChest))).append(", by it ").append(lying(level, scenes.wheatChest))
-				.append(", ripe spots ").append(scenes.ripe.stream().map(crop -> level.getBlockState(crop).toString()).toList());
+				.append(", ripe spots ").append(scenes.ripe.stream().map(crop -> level.getBlockState(crop) + " on " + level.getBlockState(crop.below())).toList());
 			return out.toString();
 		});
 	}
