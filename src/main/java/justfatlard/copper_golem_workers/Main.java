@@ -30,6 +30,7 @@ public class Main implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		justfatlard.pandorical.api.PandoricalApi.commandHelp().describe("/golem", "Give the copper golem you are looking at a program, and share programs with other players");
 		// What a golem keeps, registered before any world loads so saved golems read back.
 		List.of(Owners.OWNER, Ledger.LEDGER, Programs.PROGRAM, Possession.STASH, Library.LIBRARY, Shelf.SHELF);
 		Owners.register();
