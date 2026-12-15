@@ -16,8 +16,7 @@
 		],
 		"1.1.5": [
 			"A golem trades what it holds, on Player Trade's screen where it is installed.",
-			"A golem shows a screen written as a data file.",
-			"Needs Pandorical 15.45.1, for trade and show."
+			"A golem shows a screen written as a data file."
 		],
 		"1.1.4": [
 			"A golem turns to a statue to carry, program and all.",
