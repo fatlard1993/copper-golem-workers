@@ -27,8 +27,7 @@
 		"1.1.2": [
 			"A program screen or a block pointing left open is forgotten when its player leaves, and every one when the server stops, so the next singleplayer world's first click is never taken as pointing for a golem in the last.",
 			"Programs offered and not yet answered are forgotten when the server stops.",
-			"A sorting golem lets go of a chest whose chunk has unloaded instead of loading it again to check the chest is still there.",
-			"The description says golems run programs, not only sort."
+			"A sorting golem lets go of a chest whose chunk has unloaded instead of loading it again to check the chest is still there."
 		],
 		"1.1.1": [
 			"Copper-golem-workers: programs run on Pandorical's runner, which NPCs share.",
