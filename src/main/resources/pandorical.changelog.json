@@ -1,6 +1,7 @@
 {
+	"group": "Redstone",
 	"overview": [
-		"Copper golems sort properly: they remember which chest holds what, carry whole stacks, file an item with no chest of its own beside the things most like it, and open only what their owner may."
+		"Copper golems sort properly, remembering which chest holds what. Become one for a minute and show it a job, and it does that job instead: a tree farm, a sheep shearer, a shopkeeper."
 	],
 	"versions": {
 		"1.1.8": [

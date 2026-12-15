@@ -1,10 +1,8 @@
 # Copper Golem Workers
 
-A Minecraft Fabric mod. Copper golems that sort properly, and run programs you write or show them.
+Copper golems that sort with their eyes open, and learn a job when you show them one.
 
 ![Four copper golems in front of a wall of chests around a copper chest: one with the plain copper knob on its rod, sorting, and three whose knobs are orange, lime and light blue, each holding what its program carries](screenshots/copper-golem-workers.png)
-
-## What This Mod Does
 
 The copper golem's sorting is a good idea done blind. It carries an item to the nearest chest it has not tried, opens it, waits, and only then looks inside. It forgets everything after each delivery, never reaches past the ten nearest chests, carries an item with no home forever, and drops anything into the nearest empty chest. Here it does the same job with its eyes open:
 
@@ -26,13 +24,58 @@ A golem opens what its owner may open, and nothing more:
 - A block glued with [Kragle](https://github.com/fatlard1993/kragle) is broken only by the golems of whoever glued it, and a locked chest or door only by golems whose owner may break it.
 - A golem nobody owns opens only what is open to everyone, and breaks nothing locked.
 
-## For Datapacks
-
-Where a golem takes from and puts into are block tags: `copper-golem-workers-justfatlard:sources` (copper chests) and `copper-golem-workers-justfatlard:destinations` (chests and trapped chests). Add barrels, or anything else with an inventory.
-
 ## Programs
 
-A golem can do more than sort. Give it a program and it runs that instead, step by step, round and round:
+A golem can do more than sort. Give it a program and it runs that instead, step by step, round and round.
+
+### Showing It
+
+**Press Record in your golem's programs and you become it** for a minute: its size, its reach, holding only what it holds. Everything you do is written down as a step: open a container to take its first stack or put yours, throw what you hold with the drop key, place, break, use a button or lever, step on a pressure plate. `use on` is written in by hand. Hold sneak to finish, and you are back where you stood with everything you had, looking at what you showed it: a new program, its steps ready to change, run or build on. Your things are kept safe meanwhile, even through a crash: you get them back, where you stood, the next time you join, once nothing is holding you at the gate (a server password pen, say).
+
+On a client without the program screen, sneaking and right-clicking your own golem with an empty hand becomes it straight away, and what you showed it comes back in chat.
+
+### Your Programs
+
+Programs are yours, not the golem's: you keep up to 16 (a server setting), and give any of them to any golem you own. **Sort** comes first, built in. It is what a golem does until you give it something else, and you can read it and copy it but not change or delete it. Each program has a colour, which its golems wear on the knob of their rod, so you can tell at a glance who is doing what. A sorting golem's knob stays copper.
+
+Save a program and every golem of yours running it takes the change.
+
+### Editing Them
+
+**Sneak and right-click your own golem with an empty hand** to open your programs, or look at it and use `/golem program edit`. A plain right-click is the game's own: it takes what the golem is holding. A chip across the top for each program; the one the golem runs is green. The chosen one shows two ways, and you can switch between them freely:
+
+- **Blocks**: a row a step, with a box for each item and place. Add steps with the verb buttons, and move or remove them with the arrows and the cross. The **◎** at the end of a place box points at a block for it: the screen closes, the next block you click goes into the box, and the screen opens again where you left it. Sneak to keep the box as it was.
+- **Text**: a line a step, as written above.
+
+![The program screen open on a program called Cobble mover, in the blocks view: chips for Sort and three programs across the top, then rows for when powered, take cobblestone from the nearest copper chest, put cobblestone into a chest, and wait 20 ticks, over the verb buttons](screenshots/copper-golem-workers-screen.png)
+
+A line that does not make sense is marked red, and the first problem is said underneath. **Save** keeps it once every line is right; **Run this** saves it if need be and gives it to the golem. **Copy**, **Delete** and the colour button do what they say; **Share** is below. The screen needs Pandorical on the player's side.
+
+Without it, `/golem program set <steps>`, looking at your golem, with `;` between steps, gives the golem a new program, kept among yours if there is room. `/golem program` shows what it runs, and `/golem program clear` sets it sorting again. A recording is kept as a new program too. `/golem programs` lists yours, `/golem program use <name>` gives one (Sort included) to the golem you look at, and `/golem program delete <name>` deletes one.
+
+Steps are written down by exact position; change one to `nearest` to make it find its own.
+
+### Sharing Them
+
+**Share**, on the screen, offers three ways:
+
+- **A player's name** offers them a copy, in their notices (in chat on a client without the screen), to keep or turn down.
+- **Server** puts a saved program on the server for everyone. The **≡** chip shows what is there: anyone can pick one, read it, run it on their golem or copy it to their own, whenever they like, whether or not the one who shared it is on. Only they, or an operator, take it off again, with **Remove**.
+- **As text** puts the program in chat on one line, steps between `;`, with a **[copy]** to click: paste it outside the game to keep or pass on. Pasted back into a line of the text view, it comes in as its steps; it works in `/golem program set` too. `/golem program` and `/golem programs` have a [copy] beside each program as well.
+
+Without the screen: `/golem share <player> <name>` offers one of yours to a player, `/golem share server <name>` puts it on the server, and `/golem shelf` lists what is there. `/golem shelf use <name>` gives one to the golem you look at, `/golem shelf copy <name>` keeps a copy among yours, and `/golem shelf remove <name>` takes yours off.
+
+A program written by exact position works where those blocks are; one that says `nearest` works anywhere.
+
+### Statues
+
+**Statue**, on the screen, turns the golem into a copper golem statue where it stands, holding the program it runs and whatever is in its hand. A program can do the same with a `statue` step. Break the statue with a pickaxe and carry it like any other: its tooltip says what it runs and holds, and statues of the same program holding the same thing stack.
+
+Place one and it wakes at once, yours, running its program from the top, with where you placed it as its `home`: a guard set down at its post, a fighter dropped into a fight. Its copper keeps its weathering and its wax. A statue a golem weathered into on its own stays a statue, as it always has, and an axe scrapes it back to life as the game does.
+
+### Writing One
+
+A program is written a step a line:
 
 ```
 take #logs from nearest chest
@@ -164,51 +207,6 @@ A program runs over and over unless a line says when:
 Anything redstone can do can set a golem off: a button, an observer, a daylight sensor, a comparator reading a chest. A lever, button or pressure plate counts as powered when it is on; any other block when power reaches it.
 
 A step it cannot do stops the run: it puffs smoke, puts back whatever it was carrying, walks home and rests before starting over. Home is where it stood when it went from sorting to a program, or when `/golem program set` or a recording last gave it one; a program given any other way keeps the home it had. Its owner can ask why with `/golem program`, which says which step stopped and what was wrong.
-
-### Showing It
-
-**Press Record in your golem's programs and you become it** for a minute: its size, its reach, holding only what it holds. Everything you do is written down as a step: open a container to take its first stack or put yours, throw what you hold with the drop key, place, break, use a button or lever, step on a pressure plate. `use on` is written in by hand. Hold sneak to finish, and you are back where you stood with everything you had, looking at what you showed it: a new program, its steps ready to change, run or build on. Your things are kept safe meanwhile, even through a crash: you get them back, where you stood, the next time you join, once nothing is holding you at the gate (a server password pen, say).
-
-On a client without the program screen, sneaking and right-clicking your own golem with an empty hand becomes it straight away, and what you showed it comes back in chat.
-
-### Your Programs
-
-Programs are yours, not the golem's: you keep up to 16 (a server setting), and give any of them to any golem you own. **Sort** comes first, built in. It is what a golem does until you give it something else, and you can read it and copy it but not change or delete it. Each program has a colour, which its golems wear on the knob of their rod, so you can tell at a glance who is doing what. A sorting golem's knob stays copper.
-
-Save a program and every golem of yours running it takes the change.
-
-### Editing Them
-
-**Sneak and right-click your own golem with an empty hand** to open your programs, or look at it and use `/golem program edit`. A plain right-click is the game's own: it takes what the golem is holding. A chip across the top for each program; the one the golem runs is green. The chosen one shows two ways, and you can switch between them freely:
-
-- **Blocks**: a row a step, with a box for each item and place. Add steps with the verb buttons, and move or remove them with the arrows and the cross. The **◎** at the end of a place box points at a block for it: the screen closes, the next block you click goes into the box, and the screen opens again where you left it. Sneak to keep the box as it was.
-- **Text**: a line a step, as written above.
-
-![The program screen open on a program called Cobble mover, in the blocks view: chips for Sort and three programs across the top, then rows for when powered, take cobblestone from the nearest copper chest, put cobblestone into a chest, and wait 20 ticks, over the verb buttons](screenshots/copper-golem-workers-screen.png)
-
-A line that does not make sense is marked red, and the first problem is said underneath. **Save** keeps it once every line is right; **Run this** saves it if need be and gives it to the golem. **Copy**, **Delete** and the colour button do what they say; **Share** is below. The screen needs Pandorical on the player's side.
-
-Without it, `/golem program set <steps>`, looking at your golem, with `;` between steps, gives the golem a new program, kept among yours if there is room. `/golem program` shows what it runs, and `/golem program clear` sets it sorting again. A recording is kept as a new program too. `/golem programs` lists yours, `/golem program use <name>` gives one (Sort included) to the golem you look at, and `/golem program delete <name>` deletes one.
-
-Steps are written down by exact position; change one to `nearest` to make it find its own.
-
-### Sharing Them
-
-**Share**, on the screen, offers three ways:
-
-- **A player's name** offers them a copy, in their notices (in chat on a client without the screen), to keep or turn down.
-- **Server** puts a saved program on the server for everyone. The **≡** chip shows what is there: anyone can pick one, read it, run it on their golem or copy it to their own, whenever they like, whether or not the one who shared it is on. Only they, or an operator, take it off again, with **Remove**.
-- **As text** puts the program in chat on one line, steps between `;`, with a **[copy]** to click: paste it outside the game to keep or pass on. Pasted back into a line of the text view, it comes in as its steps; it works in `/golem program set` too. `/golem program` and `/golem programs` have a [copy] beside each program as well.
-
-Without the screen: `/golem share <player> <name>` offers one of yours to a player, `/golem share server <name>` puts it on the server, and `/golem shelf` lists what is there. `/golem shelf use <name>` gives one to the golem you look at, `/golem shelf copy <name>` keeps a copy among yours, and `/golem shelf remove <name>` takes yours off.
-
-A program written by exact position works where those blocks are; one that says `nearest` works anywhere.
-
-### Statues
-
-**Statue**, on the screen, turns the golem into a copper golem statue where it stands, holding the program it runs and whatever is in its hand. A program can do the same with a `statue` step. Break the statue with a pickaxe and carry it like any other: its tooltip says what it runs and holds, and statues of the same program holding the same thing stack.
-
-Place one and it wakes at once, yours, running its program from the top, with where you placed it as its `home`: a guard set down at its post, a fighter dropped into a fight. Its copper keeps its weathering and its wax. A statue a golem weathered into on its own stays a statue, as it always has, and an axe scrapes it back to life as the game does.
 
 ## Example Programs
 
@@ -482,10 +480,16 @@ With [Village Quests](https://github.com/fatlard1993/village-quests) installed, 
 
 The lessons are spaced by days, the toolsmith keeps nothing you show them, and finishing gets you honeycomb to wax your golems with.
 
-## Installing
+## For server owners
 
-Server-side, beside [Pandorical](https://github.com/fatlard1993/pandorical). Players need nothing. Development notes are in [DEVELOPMENT.md](DEVELOPMENT.md).
+### Installing
 
-## License
+Server-side, beside [Pandorical](https://github.com/fatlard1993/pandorical). Players need nothing installed for golems to sort and run programs, given by command or by Record; the program screen needs Pandorical on the player's side. Development notes are in [DEVELOPMENT.md](DEVELOPMENT.md).
+
+### For Datapacks
+
+Where a golem takes from and puts into are block tags: `copper-golem-workers-justfatlard:sources` (copper chests) and `copper-golem-workers-justfatlard:destinations` (chests and trapped chests). Add barrels, or anything else with an inventory.
+
+### License
 
 MIT, see [LICENSE](LICENSE).
