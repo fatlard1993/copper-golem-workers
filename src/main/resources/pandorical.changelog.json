@@ -4,6 +4,10 @@
 		"Copper golems sort properly, remembering which chest holds what. Become one for a minute and show it a job, and it does that job instead: a tree farm, a sheep shearer, a shopkeeper, a guard."
 	],
 	"versions": {
+		"1.1.9": [
+			"A program can say attack nearest <mob>: the golem walks to the nearest of a kind and hits it with what it holds until it is dead or gone, never a player or anybody's pet.",
+			"Its command says what it is for, on its page in the mod menu."
+		],
 		"1.1.8": [
 			"A player who left in the middle of showing a golem what to do gets their things back once they are let in at the gate, instead of being moved out of the password pen as they join.",
 			"With Village Quests, a toolsmith teaches golem programs in seven short lessons, from recording your first to carrying a golem as a statue."
