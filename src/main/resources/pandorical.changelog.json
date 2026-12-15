@@ -1,7 +1,7 @@
 {
 	"group": "Redstone",
 	"overview": [
-		"Copper golems sort properly, remembering which chest holds what. Become one for a minute and show it a job, and it does that job instead: a tree farm, a sheep shearer, a shopkeeper."
+		"Copper golems sort properly, remembering which chest holds what. Become one for a minute and show it a job, and it does that job instead: a tree farm, a sheep shearer, a shopkeeper, a guard."
 	],
 	"versions": {
 		"1.1.8": [
