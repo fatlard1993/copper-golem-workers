@@ -1,5 +1,7 @@
 # Copper Golem Workers
 
+<a href="https://fatlard1993.github.io/ender-index/mod/github/fatlard1993/copper-golem-workers"><img src="https://fatlard1993.github.io/ender-index/badge.svg" alt="Listed on ender index" height="20"></a>
+
 Copper golems that sort with their eyes open, and learn a job when you show them one.
 
 ![Four copper golems in front of a wall of chests around a copper chest: one with the plain copper knob on its rod, sorting, and three whose knobs are orange, lime and light blue, each holding what its program carries](screenshots/copper-golem-workers.png)
