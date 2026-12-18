@@ -12,9 +12,9 @@ The copper golem's sorting is a good idea done blind. It carries an item to the 
 - **Whole stacks.** It carries a whole stack at a time, as big as the copper chest holds. With [stackz](https://github.com/fatlard1993/stackz) installed, that is a whole stackz stack.
 - **Things go beside their kind.** An item with no chest of its own goes to the chest whose items are most like it: oak planks to the spruce planks, polished andesite to the andesite, then things near it in the creative menu. Only with nothing like it does it start an empty chest.
 - **No jams.** An item with nowhere at all to go goes back to the copper chest and is left there for a while, so the rest still gets sorted.
-- **Every chest in reach**, not only the ten nearest: any within 32 blocks across and 8 up or down, including the third row of a wall of chests.
+- **Every chest in reach**, not only the ten nearest: any within 32 blocks out and 8 up or down, including the third row of a wall of chests.
 
-## Who It Works For
+## Who it works for
 
 A copper golem works for the player who built it. A golem nobody owns (built by a dispenser, or there before this mod) is claimed by the first player to **sneak and right-click it with an empty hand**. Doing that to your own golem opens its programs; to anyone else's, it tells you whose it is. A baby copper golem, from [Baby Golems](https://github.com/fatlard1993/baby-golems), is too young to work: it can be neither claimed nor programmed until it is grown.
 
@@ -30,24 +30,24 @@ A golem opens what its owner may open, and nothing more:
 
 A golem can do more than sort. Give it a program and it runs that instead, step by step, round and round.
 
-### Showing It
+### Showing it
 
-**Press Record in your golem's programs and you become it** for a minute: its size, its reach, holding only what it holds. Everything you do is written down as a step: open a container to take its first stack or put yours, throw what you hold with the drop key, place, break, use a button or lever, step on a pressure plate. `use on` is written in by hand. Hold sneak to finish, and you are back where you stood with everything you had, looking at what you showed it: a new program, its steps ready to change, run or build on. Your things are kept safe meanwhile, even through a crash: you get them back, where you stood, the next time you join, once nothing is holding you at the gate (a server password pen, say).
+**Press Record in your golem's programs and you become it** for a minute: its size, its reach, holding only what it holds. Everything you do is written down as a step: open a container to take its first stack or put yours, throw what you hold with the drop key, place, break, use a button or lever, step on a pressure plate. `use on` is written in by hand. Hold sneak to finish, and you are back where you stood with everything you had, looking at what you showed it: a new program, its steps ready to change, run or build on. Your things are kept safe meanwhile, even through a crash: you get them back, where you stood, the next time you join, once nothing is holding you at the spawn ([Spawn Lock](https://github.com/fatlard1993/spawn-lock)'s password, say).
 
 On a client without the program screen, sneaking and right-clicking your own golem with an empty hand becomes it straight away, and what you showed it comes back in chat.
 
-### Your Programs
+### Your programs
 
 Programs are yours, not the golem's: you keep up to 16 (a server setting), and give any of them to any golem you own. **Sort** comes first, built in. It is what a golem does until you give it something else, and you can read it and copy it but not change or delete it. Each program has a colour, which its golems wear on the knob of their rod, so you can tell at a glance who is doing what. A sorting golem's knob stays copper.
 
 Save a program and every golem of yours running it takes the change.
 
-### Editing Them
+### Editing them
 
 **Sneak and right-click your own golem with an empty hand** to open your programs, or look at it and use `/golem program edit`. A plain right-click is the game's own: it takes what the golem is holding. A chip across the top for each program; the one the golem runs is green. The chosen one shows two ways, and you can switch between them freely:
 
 - **Blocks**: a row a step, with a box for each item and place. Add steps with the verb buttons, and move or remove them with the arrows and the cross. The **◎** at the end of a place box points at a block for it: the screen closes, the next block you click goes into the box, and the screen opens again where you left it. Sneak to keep the box as it was.
-- **Text**: a line a step, as written above.
+- **Text**: a line a step, written as under [Writing one](#writing-one).
 
 ![The program screen open on a program called Cobble mover, in the blocks view: chips for Sort and three programs across the top, then rows for when powered, take cobblestone from the nearest copper chest, put cobblestone into a chest, and wait 20 ticks, over the verb buttons](screenshots/copper-golem-workers-screen.png)
 
@@ -55,9 +55,9 @@ A line that does not make sense is marked red, and the first problem is said und
 
 Without it, `/golem program set <steps>`, looking at your golem, with `;` between steps, gives the golem a new program, kept among yours if there is room. `/golem program` shows what it runs, and `/golem program clear` sets it sorting again. A recording is kept as a new program too. `/golem programs` lists yours, `/golem program use <name>` gives one (Sort included) to the golem you look at, and `/golem program delete <name>` deletes one.
 
-Steps are written down by exact position; change one to `nearest` to make it find its own.
+A recording writes places down by exact position; change one to `nearest` to make it find its own.
 
-### Sharing Them
+### Sharing them
 
 **Share**, on the screen, offers three ways:
 
@@ -75,7 +75,7 @@ A program written by exact position works where those blocks are; one that says 
 
 Place one and it wakes at once, yours, running its program from the top, with where you placed it as its `home`: a guard set down at its post, a fighter dropped into a fight. Its copper keeps its weathering and its wax. A statue a golem weathered into on its own stays a statue, as it always has, and an axe scrapes it back to life as the game does.
 
-### Writing One
+### Writing one
 
 A program is written a step a line:
 
@@ -108,16 +108,16 @@ sort
 | `wait <ticks>` | Stands still, up to 1200 ticks (a minute) |
 | `sort` | Files what it holds, as a sorting golem would |
 | `statue` | Turns into a statue where it stands, program and all: see [Statues](#statues) |
-| `on click` ... `end` | Lines that run when a player right-clicks it: see [Clicks and Questions](#clicks-and-questions) |
+| `on click` ... `end` | Lines that run when a player right-clicks it: see [Clicks and questions](#clicks-and-questions) |
 | `ask <words>` ... `end` | Asks the player who clicked, with a button for each `choice` |
 
 An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. `nearest grown wheat` is the nearest of a crop at its last age, ready to cut. `home` is where the golem stood when it was given its program: `walk to home` sends it back to its post. Bare names are Minecraft's. A program holds up to 64 steps.
 
-Nearest means the nearest the golem can get to, within 16 blocks across and 8 up or down; for taking and putting, the nearest container that can do it. A chest behind a shut fence gate or iron door is not there for it, so a gate is a switch: open it and the golem works what is behind it, shut it and the golem goes on to the next nearest. `use` opens and shuts a fence gate, a wooden door or a trapdoor, so a program can open its own way in and shut it after. A golem opens wooden doors as it walks, so a wooden door shuts it out only when it is locked against the golem's owner. As with any mob, a block standing beside the fence is a step to climb over by, and a block within arm's reach over the fence is still in reach, as it would be for you. It tries the twelve nearest of a kind for a way to them; past twelve shut away, it finds none. The block a `when` or `while` line watches needs no way to it: a daylight sensor up on the roof works.
+Nearest means the nearest the golem can get to, within 16 blocks out and 8 up or down; for taking and putting, the nearest container that can do it. A chest behind a shut fence gate or iron door is not there for it, so a gate is a switch: open it and the golem works what is behind it, shut it and the golem goes on to the next nearest. `use` opens and shuts a fence gate, a wooden door or a trapdoor, so a program can open its own way in and shut it after. A golem opens wooden doors as it walks, so a wooden door shuts it out only when it is locked against the golem's owner. As with any mob, a block standing beside the fence is a step to climb over by, and a block within arm's reach over the fence is still in reach, as it would be for you. It tries the twelve nearest of a kind for a way to them; past twelve shut away, it finds none. The block a `when` or `while` line watches needs no way to it: a daylight sensor up on the roof works.
 
-Eleven worked programs are under [Example Programs](#example-programs).
+Eleven worked programs are under [Example programs](#example-programs).
 
-### Repeats and Choices
+### Repeats and choices
 
 ```
 repeat 3
@@ -156,7 +156,7 @@ A condition whose place cannot be found (no barrel in range, a chunk not loaded)
 
 In the blocks view, `repeat` and `if` come with their `end`, and the steps you add after them go inside, where a copper line marks the spot; the `end` button then closes the block, and steps go after it. The lines inside sit indented.
 
-### Clicks and Questions
+### Clicks and questions
 
 ```
 on click with emerald
@@ -197,7 +197,7 @@ end
 
 While one player's click runs, another's click is taken and nothing done with it. `on click` goes on its own, never inside a repeat, an if, or another on click.
 
-### When It Runs
+### When it runs
 
 A program runs over and over unless a line says when:
 
@@ -210,11 +210,11 @@ Anything redstone can do can set a golem off: a button, an observer, a daylight 
 
 A step it cannot do stops the run: it puffs smoke, puts back whatever it was carrying, walks home and rests before starting over. Home is where it stood when it went from sorting to a program, or when `/golem program set` or a recording last gave it one; a program given any other way keeps the home it had. Its owner can ask why with `/golem program`, which says which step stopped and what was wrong.
 
-## Example Programs
+## Example programs
 
 The mod's tests run each of these exactly as written here, in a world built for it: doing its job, then idling without a step failing. They say `nearest` throughout, so they work wherever the blocks they name are within 16 blocks of the golem. The game's text boxes take one line, so under each is the same program on one line, steps between `;`, to copy and paste into a line of a program's Text view.
 
-### Chest to Chest on a Lever
+### Chest to chest on a lever
 
 Moves one stack from a barrel into a chest each time the lever is switched on. A daylight sensor, an observer or a pressure plate does as well as a lever.
 
@@ -230,7 +230,7 @@ To paste:
 when powered nearest lever; take any from nearest barrel; put any into nearest chest
 ```
 
-### Tree Farm
+### Tree farm
 
 When there is a tree: an axe from the barrel, every log in reach cut, the axe put back, and the logs into the chest. Then the saplings lying about are picked up, one planted and the rest put in the chest.
 
@@ -266,7 +266,7 @@ if nearest #logs is #logs; take #axes from nearest barrel; repeat 8; if nearest 
 
 It plants on the nearest open dirt or grass. It reaches three blocks up from where it stands, so a taller trunk keeps its top: keep the trees short, or give it somewhere higher to stand.
 
-### Sheep Shearer
+### Sheep shearer
 
 Shears from the barrel, the nearest unshorn sheep sheared, the shears put back and the wool gathered into the chest. With every sheep shorn it waits for them to eat grass and grow wool again.
 
@@ -287,7 +287,7 @@ To paste:
 take shears from nearest barrel; use on nearest sheep; put shears into nearest barrel; pick up #wool; if holding any; put any into nearest chest; end; wait 200
 ```
 
-### Wheat Farm
+### Wheat farm
 
 When some wheat is grown: that wheat cut, the wheat into the chest, a seed planted back where it grew and the rest of the seeds put away. Wheat still growing is left alone. Water the field, as any field: dry farmland left bare turns back to dirt, sometimes before the golem is back from the chest with the seed.
 
@@ -314,7 +314,7 @@ if nearest wheat is grown; break nearest grown wheat; put any into nearest chest
 
 Any crop with an age works the same way: carrots, potatoes, beetroot, nether wart.
 
-### Fenced Store
+### Fenced store
 
 A barrel kept in a fenced pen, out of reach of everything but the golem. Each time the lever is switched on, the golem opens the gate, brings a stack out to the chest if the barrel has any, and shuts the gate behind it. With the gate shut the barrel is not its nearest, so the if looks in it only once the gate is open.
 
@@ -381,7 +381,7 @@ if monster near; attack nearest monster; else; walk to home; end
 
 Give it a sword first: with an empty hand it fights with its fists. A copper golem has little health, so glue it with [Kragle](https://github.com/fatlard1993/kragle) if you have it.
 
-### Combat Robot
+### Combat robot
 
 Fights whatever monster is nearest, wherever it is, and keeps fighting while there is one.
 
@@ -427,7 +427,7 @@ on click with emerald; look at clicker; ask Swap your Emerald for a Diamond?; ch
 
 A take takes a whole stack, so one diamond to a slot hands over one at a time. Wax it, and with [Kragle](https://github.com/fatlard1993/kragle) glue it, and it keeps shop with nobody able to hurt it.
 
-### Floor Sweeper
+### Floor sweeper
 
 Whatever lies on the floor within three blocks of a chest goes into it: under a mob farm, or by a door where players drop things.
 
@@ -486,9 +486,9 @@ The lessons are spaced by days, the toolsmith keeps nothing you show them, and f
 
 ### Installing
 
-Server-side, beside [Pandorical](https://github.com/fatlard1993/pandorical). Players need nothing installed for golems to sort and run programs, given by command or by Record; the program screen needs Pandorical on the player's side. Development notes are in [DEVELOPMENT.md](DEVELOPMENT.md).
+Server-side, beside [Fabric API](https://modrinth.com/mod/fabric-api) and [Pandorical](https://github.com/fatlard1993/pandorical). Players need nothing installed for golems to sort and run programs, given by command or by Record; the program screen needs Pandorical on the player's side. Development notes are in [DEVELOPMENT.md](DEVELOPMENT.md).
 
-### For Datapacks
+### For datapacks
 
 Where a golem takes from and puts into are block tags: `copper-golem-workers-justfatlard:sources` (copper chests) and `copper-golem-workers-justfatlard:destinations` (chests and trapped chests). Add barrels, or anything else with an inventory.
 
