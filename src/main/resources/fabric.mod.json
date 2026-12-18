@@ -39,7 +39,10 @@
 		"chest-utils": "*",
 		"moredoor-justfatlard": "*",
 		"stackz": "*",
-		"village-quests-justfatlard": "*"
+		"village-quests-justfatlard": "*",
+		"kragle": "*",
+		"player-trade": "*",
+		"baby-golems-justfatlard": "*"
 	},
 	"custom": {
 		"modmenu": {
