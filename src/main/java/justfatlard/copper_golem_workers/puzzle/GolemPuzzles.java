@@ -1,0 +1,279 @@
+package justfatlard.copper_golem_workers.puzzle;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import justfatlard.copper_golem_workers.Main;
+import justfatlard.copper_golem_workers.Owners;
+import justfatlard.copper_golem_workers.ProgramScreen;
+import justfatlard.pvp_dimensions.api.ArenaGame;
+import justfatlard.pvp_dimensions.api.GameRun;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.animal.golem.CopperGolem;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Golem puzzles: a room for each level, a job in it the player may not do by hand, and a copper
+ * golem to program to do it. A foreman stands in the gallery to say what each level wants, give
+ * hints one at a time, start a level over, and send the player on to the next once it is solved.
+ *
+ * <p>A game of PvP Dimensions, loaded only where that mod is, by its {@code pvp-dimensions-game}
+ * entrypoint. Played alone with {@code /pvp play}, it goes on from level to level in one arena; a
+ * preset of it played together is won once the last level is solved.
+ */
+public final class GolemPuzzles implements ArenaGame {
+	public static final String ID = Main.MOD_ID + ":golem_puzzles";
+	private static final String FOREMAN = "Foreman Pell";
+	private static final String LEVEL = "copper-golem-workers.level";
+	private static final String SOLVED = "copper-golem-workers.solved";
+
+	/** What a run keeps between its seconds that its saved data need not: rebuilt from that after a restart. */
+	private static final class State {
+		int level;
+		boolean solved;
+		int heldFor;
+		GameRun.@Nullable Guide foreman;
+		final Map<UUID, Integer> hintsShown = new HashMap<>();
+	}
+
+	private final Map<String, State> states = new HashMap<>();
+
+	@Override
+	public String id() {
+		return ID;
+	}
+
+	@Override
+	public String name() {
+		return "Golem puzzles";
+	}
+
+	@Override
+	public String icon() {
+		return "minecraft:copper_ingot";
+	}
+
+	@Override
+	public String about() {
+		return "Program a copper golem to do the job in each room; you may not do it by hand";
+	}
+
+	@Override
+	public int levels() {
+		return Puzzles.ALL.size();
+	}
+
+	@Override
+	public String levelName(int level) {
+		return level + ". " + puzzle(level).name();
+	}
+
+	// --- The run ---
+
+	@Override
+	public void begin(GameRun run) {
+		start(run, Math.max(1, run.firstLevel()), false);
+	}
+
+	@Override
+	public void joined(GameRun run, ServerPlayer player) {
+		State state = state(run);
+		if (run.alone()) {
+			for (CopperGolem golem : room(run).golems()) if (Owners.of(golem) == null) golem.setAttached(Owners.OWNER, player.getUUID());
+		}
+		ready(run, state, player);
+		talk(run, state, player);
+	}
+
+	@Override
+	public void left(GameRun run, ServerPlayer player) {
+		State state = states.get(run.id());
+		if (state != null) state.hintsShown.remove(player.getUUID());
+	}
+
+	@Override
+	public void tick(GameRun run) {
+		State state = state(run);
+		if (state.foreman == null || !state.foreman.here()) state.foreman = foreman(run);
+		if (state.solved) return;
+		Puzzles.Puzzle puzzle = puzzle(state.level);
+		if (!puzzle.solved().holds(room(run), run.players())) {
+			state.heldFor = 0;
+			return;
+		}
+		if (++state.heldFor < Math.max(1, puzzle.hold())) return;
+		solved(run, state);
+	}
+
+	@Override
+	public InteractionResult useBlock(GameRun run, ServerPlayer player, BlockPos pos, InteractionHand hand) {
+		if (!room(run).holds(pos) || ProgramScreen.pointing(player) || !worked(run.level().getBlockState(pos))) return InteractionResult.PASS;
+		player.sendOverlayMessage(Component.literal("Your golem has to do that, not you"));
+		return InteractionResult.FAIL;
+	}
+
+	/** What a click would do the job with: open a container, flip a lever, swing a gate or door, press a button. */
+	private static boolean worked(net.minecraft.world.level.block.state.BlockState state) {
+		net.minecraft.world.level.block.Block block = state.getBlock();
+		return state.hasBlockEntity() || block instanceof net.minecraft.world.level.block.LeverBlock
+			|| block instanceof net.minecraft.world.level.block.FenceGateBlock || block instanceof net.minecraft.world.level.block.DoorBlock
+			|| block instanceof net.minecraft.world.level.block.TrapDoorBlock || block instanceof net.minecraft.world.level.block.ButtonBlock;
+	}
+
+	@Override
+	public @Nullable String status(GameRun run, ServerPlayer player) {
+		State state = state(run);
+		return (state.solved ? "Solved: " : "Level " + state.level + " of " + levels() + ": ") + puzzle(state.level).name();
+	}
+
+	@Override
+	public void end(GameRun run) {
+		states.remove(run.id());
+	}
+
+	// --- Levels ---
+
+	private static Puzzles.Puzzle puzzle(int level) {
+		return Puzzles.ALL.get(Math.clamp(level, 1, Puzzles.ALL.size()) - 1);
+	}
+
+	private static Room room(GameRun run) {
+		return Room.around(run.level(), run.center());
+	}
+
+	/** The run's state, read back from its saved data the first time it is asked for after a restart. */
+	private State state(GameRun run) {
+		return states.computeIfAbsent(run.id(), id -> {
+			State state = new State();
+			state.level = Math.max(1, run.data().getIntOr(LEVEL, Math.max(1, run.firstLevel())));
+			state.solved = run.data().getBooleanOr(SOLVED, false);
+			return state;
+		});
+	}
+
+	/** The room swept and built for this level, everyone inside handed what it needs and told what it wants. */
+	private void start(GameRun run, int level, boolean talk) {
+		State state = state(run);
+		state.level = level;
+		state.solved = false;
+		state.heldFor = 0;
+		state.hintsShown.clear();
+		run.data().putInt(LEVEL, level);
+		run.data().putBoolean(SOLVED, false);
+		Room room = room(run);
+		room.clear();
+		List<ServerPlayer> players = run.players();
+		puzzle(level).build().build(room, run.alone() && !players.isEmpty() ? players.getFirst().getUUID() : null);
+		if (state.foreman == null || !state.foreman.here()) state.foreman = foreman(run);
+		else state.foreman.moveTo(room.at(1, 0, 7), 180F);
+		for (ServerPlayer player : players) {
+			player.getInventory().clearContent();
+			ready(run, state, player);
+			if (talk) talk(run, state, player);
+		}
+	}
+
+	/** Set down in the gallery, with what the level hands out. */
+	private static void ready(GameRun run, State state, ServerPlayer player) {
+		Puzzles.Puzzle puzzle = puzzle(state.level);
+		BlockPos stand = room(run).at(puzzle.stand()[0], 0, puzzle.stand()[1]);
+		player.teleportTo(run.level(), stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, java.util.Set.of(), 180F, 0F, true);
+		if (puzzle.outfit() != null && !state.solved) puzzle.outfit().hand(player);
+	}
+
+	private void solved(GameRun run, State state) {
+		state.solved = true;
+		run.data().putBoolean(SOLVED, true);
+		for (ServerPlayer player : run.players()) {
+			run.solve(player, state.level);
+			player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1F, 1F);
+			talk(run, state, player);
+		}
+		if (!run.alone() && state.level >= levels()) run.winTogether("every room's job done by a golem");
+	}
+
+	// --- The foreman ---
+
+	private GameRun.Guide foreman(GameRun run) {
+		return run.guide(FOREMAN, "minecraft:villager", room(run).at(1, 0, 7), 180F, player -> talk(run, state(run), player));
+	}
+
+	/** What the foreman says when clicked or arrived at: the job, or well done. */
+	private void talk(GameRun run, State state, ServerPlayer player) {
+		GameRun.Guide foreman = state.foreman;
+		if (foreman == null || !foreman.here()) return;
+		Puzzles.Puzzle puzzle = puzzle(state.level);
+		if (state.solved) {
+			boolean last = state.level >= levels();
+			String text = "Solved: " + puzzle.name() + ". Your golem did all of it."
+				+ (last ? " That was the last room. You can write a program for anything a golem can do now." : " Next: " + puzzle(state.level + 1).name() + ".");
+			List<String> choices = last ? List.of("Levels", "Leave") : List.of("Next level", "Stay a while", "Leave");
+			foreman.say(player, text, choices, (who, choice) -> {
+				String picked = choices.get(choice);
+				switch (picked) {
+					case "Next level" -> start(run, state.level + 1, true);
+					case "Levels" -> levels(run, who);
+					case "Leave" -> leave(who);
+					default -> { }
+				}
+			});
+			return;
+		}
+		int shown = state.hintsShown.getOrDefault(player.getUUID(), 0);
+		String text = "Level " + state.level + ": " + puzzle.name() + ".\n" + puzzle.task();
+		List<String> choices = new ArrayList<>();
+		choices.add(shown == 0 ? "A hint" : shown < puzzle.hints().size() ? "Another hint" : "The answer again");
+		choices.add("Start over");
+		choices.add("Levels");
+		choices.add("Leave");
+		foreman.say(player, text, choices, (who, choice) -> {
+			switch (choice) {
+				case 0 -> hint(run, state, who);
+				case 1 -> {
+					start(run, state.level, false);
+					talk(run, state, who);
+				}
+				case 2 -> levels(run, who);
+				case 3 -> leave(who);
+				default -> { }
+			}
+		});
+	}
+
+	/** The next hint, the last of which is a program that does it. */
+	private void hint(GameRun run, State state, ServerPlayer player) {
+		GameRun.Guide foreman = state.foreman;
+		if (foreman == null) return;
+		List<String> hints = puzzle(state.level).hints();
+		int shown = Math.min(state.hintsShown.getOrDefault(player.getUUID(), 0) + 1, hints.size());
+		state.hintsShown.put(player.getUUID(), shown);
+		List<String> choices = shown < hints.size() ? List.of("Another hint", "Thanks") : List.of("Thanks");
+		foreman.say(player, hints.get(shown - 1), choices, (who, choice) -> {
+			if (choice == 0 && shown < hints.size()) hint(run, state, who);
+		});
+	}
+
+	/** Every level this player may start: each one solved, and the one after. */
+	private void levels(GameRun run, ServerPlayer player) {
+		State state = state(run);
+		GameRun.Guide foreman = state.foreman;
+		if (foreman == null) return;
+		int open = Math.min(run.solved(player) + 1, levels());
+		List<String> choices = new ArrayList<>();
+		for (int level = 1; level <= open; level++) choices.add(levelName(level));
+		foreman.say(player, "Which room? You've solved " + run.solved(player) + " of " + levels() + ".", choices,
+			(who, choice) -> start(run, choice + 1, true));
+	}
+
+	private static void leave(ServerPlayer player) {
+		player.level().getServer().getCommands().performPrefixedCommand(player.createCommandSourceStack(), "pvp leave");
+	}
+}

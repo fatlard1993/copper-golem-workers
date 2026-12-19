@@ -225,6 +225,11 @@ public final class ProgramScreen {
 		});
 	}
 
+	/** Whether the next block this player clicks goes into a place box rather than being used. */
+	public static boolean pointing(ServerPlayer player) {
+		return POINTING.containsKey(player.getUUID());
+	}
+
 	/** Whether this player's client can show the screen; the command is the way in for the rest. */
 	public static boolean canShow(ServerPlayer player) {
 		return PandoricalApi.isAvailable(player);

@@ -166,4 +166,9 @@ public final class Statues {
 
 	/** The game's mark on a golem that will not weather, which honeycomb puts there. */
 	private static final long WAXED = -2L;
+
+	/** Waxed, as honeycomb leaves it: it never weathers into a statue on its own. */
+	public static void wax(CopperGolem golem) {
+		((CopperGolemAccess) golem).copperGolemWorkers$setNextWeatheringTick(WAXED);
+	}
 }

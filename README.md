@@ -28,19 +28,24 @@ A golem can do more than sort. Give it a program and it runs that instead, step 
 
 A golem opens what its owner may open, and nothing more.
 
+## Golem puzzles
+
+With [PvP Dimensions](https://github.com/fatlard1993/pvp-dimensions) installed, `/pvp play copper-golem-workers-justfatlard:golem_puzzles` opens a room with a job in it that only a golem may do, and a foreman with hints. Eight levels, from fetching a stack to running a shop.
+
 ## Learn more
 
 - [How it sorts](docs/sorting.md): what a sorting golem remembers, how much it carries, where an item with no chest of its own goes, and how far it reaches.
 - [Who it works for](docs/owners.md): claiming a golem, and the locked chests, doors and glued blocks it may open or break.
 - [Programs](docs/programs.md): recording, editing, sharing and statues, every step a program can take, repeats, choices, clicks and questions, and when it runs.
 - [Example programs](docs/examples.md): eleven worked programs, from chest to chest on a lever to a doorman and a shopkeeper, each on one line to paste.
+- [Golem puzzles](docs/puzzles.md): the eight rooms, what each teaches, and the foreman's hints.
 - [The toolsmith will teach you](docs/toolsmith.md): the lessons a toolsmith gives with [Village Quests](https://github.com/fatlard1993/village-quests), from your first golem to a program that talks back.
 
 ## For server owners
 
 ### Installing
 
-Server-side, beside [Fabric API](https://modrinth.com/mod/fabric-api) and [Pandorical](https://github.com/fatlard1993/pandorical). Players need nothing installed for golems to sort and run programs, given by command or by Record; the program screen needs Pandorical on the player's side. Development notes are in [DEVELOPMENT.md](DEVELOPMENT.md).
+Server-side, beside [Fabric API](https://modrinth.com/mod/fabric-api) and [Pandorical](https://github.com/fatlard1993/pandorical). [PvP Dimensions](https://github.com/fatlard1993/pvp-dimensions), where installed, plays the golem puzzles. Players need nothing installed for golems to sort and run programs, given by command or by Record; the program screen needs Pandorical on the player's side. Development notes are in [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ### For datapacks
 

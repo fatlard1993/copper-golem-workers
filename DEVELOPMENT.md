@@ -38,6 +38,8 @@ runs programs, NPCs included. This mod is the golem's side of it.
 | `ProgramScreen` | the Pandorical screen: the library's chips, blocks view and text view |
 | `GolemCommand` | `/golem program` (show, set, edit, use, delete, clear, keep), `/golem programs`, `/golem share` and `/golem shelf` |
 | `Sharing`, `Shelf` | offering a program to a player as a notice, the one-line text form; the server's shelf of shared programs, kept on the overworld |
+| `puzzle/GolemPuzzles` | the golem puzzles, a game of PvP Dimensions declared as its `pvp-dimensions-game` entrypoint and so loaded only beside it: each level built, checked once a second, the foreman's talk and hints |
+| `puzzle/Puzzles`, `puzzle/Room` | the levels, each with its job, hints, the programs that solve it and the check; the room they are built in, swept bare between levels |
 | `integration/GolemLessons` | with Village Quests loaded, the toolsmith's seven lessons through its `LessonApi`; a lesson about something built rather than carried checks the player's saved programs, their golems within 16 blocks or a statue in their inventory (`Statues.programOn`) |
 
 `CopperGolemAiMixin` swaps the sorter in where the golem's brain is built,
@@ -75,6 +77,12 @@ The README's example programs live in `src/gametest/resources/examples`, one
 and its one-line paste form too. The `Examples` gametest runs each file in a
 yard built as its notes say, then idles them all and fails on any step that
 failed. To change an example, change its file, then the README's two copies.
+
+Each golem puzzle's last hint is a program that solves it. `PuzzleAnswersTest`
+checks every one parses and is shown in the hint; the `PuzzlesSolve` gametest
+builds all eight rooms side by side, runs those programs, and fails on any level
+they leave unsolved, or any solved before a golem has worked. It needs PvP
+Dimensions built (`mc-build pvp-dimensions`), which the build compiles against.
 
 ```
 xvfb-run -a -s "-screen 0 2048x1152x24" ./gradlew runClientGameTest -Ptest.level=full

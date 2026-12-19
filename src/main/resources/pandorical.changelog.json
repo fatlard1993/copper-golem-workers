@@ -4,6 +4,9 @@
 		"Copper golems sort properly, remembering which chest holds what. Become one for a minute and show it a job, and it does that job instead: a tree farm, a sheep shearer, a shopkeeper, a guard."
 	],
 	"versions": {
+		"1.2.0": [
+			"Golem puzzles, with PvP Dimensions: eight rooms, each a job only a copper golem may do, from fetching a stack to running a shop, and a foreman with hints. /pvp play copper-golem-workers-justfatlard:golem_puzzles."
+		],
 		"1.1.9": [
 			"A program can say attack nearest <mob>: the golem walks to the nearest of a kind and hits it with what it holds until it is dead or gone, never a player or anybody's pet.",
 			"Its command says what it is for, on its page in the mod menu."

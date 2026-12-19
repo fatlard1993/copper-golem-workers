@@ -32,7 +32,8 @@
 			"justfatlard.copper_golem_workers.gametest.LoopsAndChoices",
 			"justfatlard.copper_golem_workers.gametest.Observations",
 			"justfatlard.copper_golem_workers.gametest.GolemsPictured",
-			"justfatlard.copper_golem_workers.gametest.BabiesDontWork"
+			"justfatlard.copper_golem_workers.gametest.BabiesDontWork",
+			"justfatlard.copper_golem_workers.puzzle.PuzzlesSolve"
 		]
 	},
 	"depends": {

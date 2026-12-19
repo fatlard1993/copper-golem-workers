@@ -18,6 +18,9 @@
 	"entrypoints": {
 		"main": [
 			"justfatlard.copper_golem_workers.Main"
+		],
+		"pvp-dimensions-game": [
+			"justfatlard.copper_golem_workers.puzzle.GolemPuzzles"
 		]
 	},
 	"mixins": [
@@ -42,7 +45,8 @@
 		"village-quests-justfatlard": "*",
 		"kragle": "*",
 		"player-trade": "*",
-		"baby-golems-justfatlard": "*"
+		"baby-golems-justfatlard": "*",
+		"pvp-dimensions-justfatlard": "*"
 	},
 	"custom": {
 		"modmenu": {

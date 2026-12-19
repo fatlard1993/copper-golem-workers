@@ -54,6 +54,13 @@ dependencies {
 			gametestRuntimeOnly files(jar)
 		}
 	}
+	// Golem puzzles are a game of PvP Dimensions, compiled against its API and declared as its entrypoint,
+	// so they load only where it is installed. On the tests' runtime to play them through.
+	def pvpDimensions = siblingJar("../pvp-dimensions/gradle.properties", true)
+	if (pvpDimensions != null) {
+		compileOnly files(pvpDimensions)
+		gametestRuntimeOnly files(pvpDimensions)
+	}
 	// Nothing here names stackz: a golem asks every stack and container its own limit, which is
 	// what stackz changes. It is on the tests' runtime to check a whole stackz stack moves.
 	def stackz = siblingJar("../stackz/gradle.properties", false)

@@ -1,0 +1,22 @@
+{
+  "pvp_preset": 1,
+  "needs": [],
+  "preset": {
+    "name": "Golem puzzles",
+    "icon": "minecraft:copper_ingot",
+    "goal": "game",
+    "game": "copper-golem-workers-justfatlard:golem_puzzles",
+    "pvp": false,
+    "game_mode": "adventure",
+    "mobs": "off",
+    "life": 0,
+    "size": 2,
+    "world": "overworld",
+    "shape": "flat",
+    "flat_features": false,
+    "structures": false,
+    "biome": "minecraft:meadow",
+    "weather": "clear",
+    "spawn": "center"
+  }
+}
