@@ -83,6 +83,9 @@ checks every one parses and is shown in the hint; the `PuzzlesSolve` gametest
 builds all eight rooms side by side, runs those programs, and fails on any level
 they leave unsolved, or any solved before a golem has worked. It needs PvP
 Dimensions built (`mc-build pvp-dimensions`), which the build compiles against.
+With `-Ppictures`, `GolemsPictured` also plays the pen through `/pvp play`, its
+golem given the answer, and takes the puzzles page's picture,
+`screenshots/golem_puzzles`, cropped with `mc-shots --crop 60,0,1590,850`.
 
 ```
 xvfb-run -a -s "-screen 0 2048x1152x24" ./gradlew runClientGameTest -Ptest.level=full

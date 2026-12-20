@@ -59,6 +59,7 @@ dependencies {
 	def pvpDimensions = siblingJar("../pvp-dimensions/gradle.properties", true)
 	if (pvpDimensions != null) {
 		compileOnly files(pvpDimensions)
+		gametestCompileOnly files(pvpDimensions)
 		gametestRuntimeOnly files(pvpDimensions)
 	}
 	// Nothing here names stackz: a golem asks every stack and container its own limit, which is

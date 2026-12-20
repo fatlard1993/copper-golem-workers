@@ -2,6 +2,8 @@
 
 With [PvP Dimensions](https://github.com/fatlard1993/pvp-dimensions) on the server, golems have a game of their own: a room for each level, a job in it, and a copper golem to program to do the job. You may not do it yourself. Click anything in the room and you're told your golem has to.
 
+![A puzzle room walled in copper grate, playing level 4, the pen: Foreman Pell at the left of the gallery, a barrel in the room, and a copper golem carrying wheat through the open gate of the sheep's fenced pen to their chest, with the game's bar above and "Level 4 of 8: The pen" below](../screenshots/golem_puzzles.jpg)
+
 `/pvp play copper-golem-workers-justfatlard:golem_puzzles`, or **Play Golem puzzles** on this mod's page in the mod menu, starts the next level you haven't solved, in a room of your own. Your own things are kept safe until you leave.
 
 **Foreman Pell** stands at the side of the room, says what the level wants, and clicked again gives hints one at a time: the idea, then the words a program uses for it, then a program that does it. He can start the level over, take you to any level you've solved or the one after, and send you on once it's done.
