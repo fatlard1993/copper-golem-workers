@@ -1,6 +1,5 @@
 package justfatlard.copper_golem_workers.gametest;
 
-import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -144,13 +143,7 @@ public final class GolemsPictured implements FabricClientGameTest {
 			// The pen opens once the three before it are solved; counted solved here rather than played.
 			server.runOnServer(s -> {
 				ServerPlayer player = connection.getServerPlayer();
-				try {
-					Method solve = Levels.class.getDeclaredMethod("solve", ServerPlayer.class, String.class, int.class);
-					solve.setAccessible(true);
-					for (int level = 1; level < THE_PEN; level++) solve.invoke(null, player, GolemPuzzles.ID, level);
-				} catch (ReflectiveOperationException e) {
-					throw new AssertionError("could not count the first levels solved", e);
-				}
+				for (int level = 1; level < THE_PEN; level++) Levels.solve(player, GolemPuzzles.ID, level);
 				Games.play(player, GolemPuzzles.ID, THE_PEN);
 			});
 			server.waitFor(s -> {
