@@ -286,3 +286,44 @@ on click with emerald; ask Where to?; choice Harbour Town; take 1 emerald from c
 ```
 
 Name the two berths first: dock a ship in each and use `/ship-berth name Harbour Town` aboard her, then Lighthouse. Put a chest on deck for the fares, near the helm. She stays where she last went until somebody there sails back, so a busy crossing wants a ship and a golem at each end. The rest is in Big Boats' [ferry guide](https://github.com/fatlard1993/big-boats/blob/main/docs/ferries.md).
+
+### Called ferry
+
+With [Big Boats](https://github.com/fatlard1993/big-boats), a golem on the deck of a docked ship brings her over to whichever shore a goat horn calls from: a Ponder horn blown at Harbour Town, a Sing horn at Lighthouse.
+
+```
+on horn ponder
+  sail to Harbour Town
+end
+on horn sing
+  sail to Lighthouse
+end
+```
+
+To paste:
+
+```
+on horn ponder; sail to Harbour Town; end; on horn sing; sail to Lighthouse; end
+```
+
+She sails empty and docks. Called by somebody already aboard, she takes them along as a passenger. She has to hear the horn: within its range, 256 blocks, and in a part of the world that is awake, which it is only with a player near enough. See [Goat horns](programs.md#goat-horns). Put the ferryman's `on click` lines above in the same program and one golem does both.
+
+### Gate that opens to a horn
+
+A golem beside a fence gate opens it when anybody nearby blows a goat horn, any horn, and shuts it five seconds later.
+
+```
+on horn
+  use nearest #fence_gates
+  wait 100
+  use nearest #fence_gates
+end
+```
+
+To paste:
+
+```
+on horn; use nearest #fence_gates; wait 100; use nearest #fence_gates; end
+```
+
+For a gate that knows your horn from another's, name the call: `on horn admire`. For a gate that opens to you alone, put the `use` lines inside an `if YourName near`: that is within 8 blocks of the golem.

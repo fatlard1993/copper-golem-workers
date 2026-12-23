@@ -1,0 +1,6 @@
+on horn ponder
+  sail to Harbour Town
+end
+on horn sing
+  sail to Lighthouse
+end

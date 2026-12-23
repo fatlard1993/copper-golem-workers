@@ -108,6 +108,16 @@ final class Kit {
 		return golem;
 	}
 
+	/** One of the example programs, from the file the docs show. */
+	static String example(String name) {
+		try (java.io.InputStream in = Kit.class.getResourceAsStream("/examples/" + name + ".golem")) {
+			check(in != null, "no example " + name);
+			return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+		} catch (java.io.IOException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	static void passed(String test) {
 		System.out.println("[copper-golem-workers test] PASSED " + test);
 	}

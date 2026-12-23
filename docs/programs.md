@@ -82,13 +82,14 @@ sort
 | `statue` | Turns into a statue where it stands, program and all: see [Statues](#statues) |
 | `sail to <berth>` | With [Big Boats](https://github.com/fatlard1993/big-boats): takes the helm of the ship it is on, or the nearest docked one, and sails her to a berth by its name, the player who clicked aboard. It works with its owner's rights to the ship. The fare goes back to the player if she does not get there: see [ferries](https://github.com/fatlard1993/big-boats/blob/main/docs/ferries.md) |
 | `on click` ... `end` | Lines that run when a player right-clicks it: see [Clicks and questions](#clicks-and-questions) |
+| `on horn` ... `end` | Lines that run when a player blows a goat horn it can hear: see [Goat horns](#goat-horns) |
 | `ask <words>` ... `end` | Asks the player who clicked, with a button for each `choice` |
 
 An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a position, `x y z`, or `nearest` and a block id or tag: `nearest chest`, `nearest #buttons`. `nearest grown wheat` is the nearest of a crop at its last age, ready to cut. `home` is where the golem stood when it was given its program: `walk to home` sends it back to its post. Bare names are Minecraft's. A program holds up to 64 steps.
 
 Nearest means the nearest the golem can get to, within 16 blocks out and 8 up or down; for taking and putting, the nearest container that can do it. A chest behind a shut fence gate or iron door is not there for it, so a gate is a switch: open it and the golem works what is behind it, shut it and the golem goes on to the next nearest. `use` opens and shuts a fence gate, a wooden door or a trapdoor, so a program can open its own way in and shut it after. A golem opens wooden doors as it walks, so a wooden door shuts it out only when it is locked against the golem's owner. As with any mob, a block standing beside the fence is a step to climb over by, and a block within arm's reach over the fence is still in reach, as it would be for you. It tries the twelve nearest of a kind for a way to them; past twelve shut away, it finds none. The block a `when` or `while` line watches needs no way to it: a daylight sensor up on the roof works.
 
-Twelve worked programs are under [Example programs](examples.md).
+Fourteen worked programs are under [Example programs](examples.md).
 
 ### Repeats and choices
 
@@ -113,7 +114,7 @@ end
 | `<where> is full` / `<where> is empty` | a container it may open there is full / empty |
 | `<where> has <item>` / `<where> has <count> <item>` | a container it may open there holds a match, or at least that many all told |
 | `holding <item>` / `holding <count> <item>` | what the golem holds matches, or at least that many; `holding any` is holding anything |
-| `clicker holding <item>` / `clicker holding <count> <item>` | what the player who clicked holds matches, inside an `on click` |
+| `clicker holding <item>` / `clicker holding <count> <item>` | what the player who clicked holds matches, inside an `on click` or an `on horn` |
 | `powered <where>` | that block is powered, as a trigger reads it |
 | `power <where> above <n>` | its redstone strength beats n: a comparator's output, a wire's power, or what a comparator would read off a chest or barrel |
 | `player near` / `<name> near` / `<mob> near` | any player, that player, or a mob by id or `#tag` is within 8 blocks of the golem; `monster near`, any hostile mob. Several between commas, `Alice,Bob near`, holds when any of them is |
@@ -168,7 +169,31 @@ on click
 end
 ```
 
-While one player's click runs, another's click is taken and nothing done with it. `on click` goes on its own, never inside a repeat, an if, or another on click.
+While one player's click runs, another's click is taken and nothing done with it. `on click` goes on its own, never inside a repeat, an if, or another on.
+
+### Goat horns
+
+```
+on horn ponder
+  sail to Harbour Town
+end
+on horn
+  look at clicker
+  use nearest #fence_gates
+end
+```
+
+![The program screen on a program called Called ferry: on horn with ponder typed in its box, wait 20 ticks under it, and end, over the verb buttons, on horn among them beside on click](../screenshots/on-horn.png)
+
+`on horn` runs the lines down to its `end` when a player blows a goat horn within earshot, any player and any horn. `on horn ponder` answers only that call. The game has eight: `ponder`, `sing`, `seek`, `feel`, `admire`, `call`, `yearn` and `dream`. A horn a datapack or a mod adds goes by its whole id: `on horn mypack:bugle`. It works as `on click` does: the first that matches, in the order written, runs, the golem stops its routine for it and starts again from the top after, and it goes on its own, never inside a repeat, an if, or another on. A program can have both.
+
+Inside, `clicker` is whoever blew the horn, wherever they stand. `look at clicker` faces them. A `take`, `give` or `trade` needs them at hand: the golem walks toward them, and if it cannot get there in 20 seconds the run stops, as it does for a click. An `ask` or a `show` to somebody more than 8 blocks off is skipped, as one walked away from.
+
+- **How far**: as far as the horn is heard, 256 blocks for the game's own.
+- **A golem in a part of the world nobody is near hears nothing.** The game stands still away from players, past the server's simulation distance (10 chunks, 160 blocks, unless it was changed), and that is often nearer than a horn carries. The call is not kept for later. A chunk kept loaded with `/forceload` stays awake.
+- **A horn still cooling down makes no sound**, so nothing answers it.
+- **A golem already answering somebody carries on.** While it runs one player's click or horn, has a question on somebody's screen, or is sailing, a horn does nothing. No horn on the shore turns a ship round under her passenger.
+- With `sail to`, whoever blew the horn is a passenger only if they are aboard already. Otherwise she comes over empty.
 
 ### When it runs
 

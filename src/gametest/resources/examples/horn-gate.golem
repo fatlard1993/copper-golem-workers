@@ -1,0 +1,5 @@
+on horn
+  use nearest #fence_gates
+  wait 100
+  use nearest #fence_gates
+end

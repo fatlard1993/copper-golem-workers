@@ -19,7 +19,7 @@ The copper golem's sorting is a good idea done blind. It opens a chest before it
 A golem can do more than sort. Give it a program and it runs that instead, step by step, round and round.
 
 - **Show it.** Press Record in your golem's programs and you become it for a minute; everything you do is written down as a step. Hold sneak to finish.
-- **Or write it**, a step a line: `take #logs from nearest chest`, `use nearest lever`, `wait 40`. A program can repeat, choose, wait for redstone, and ask whoever clicks it a question.
+- **Or write it**, a step a line: `take #logs from nearest chest`, `use nearest lever`, `wait 40`. A program can repeat, choose, wait for redstone, answer a goat horn, and ask whoever clicks it a question.
 - **Sneak and right-click your own golem with an empty hand** to open your programs. A golem nobody owns is claimed by the first player to do that.
 - Each program has a colour, which its golems wear on the knob of their rod. A sorting golem's knob stays copper.
 - **Share** a program with a player, with the whole server, or as text. **Statue** turns a golem into a statue you can carry, its program kept in the copper.
@@ -36,8 +36,8 @@ With [PvP Dimensions](https://github.com/fatlard1993/pvp-dimensions) installed, 
 
 - [How it sorts](docs/sorting.md): what a sorting golem remembers, how much it carries, where an item with no chest of its own goes, and how far it reaches.
 - [Who it works for](docs/owners.md): claiming a golem, and the locked chests, doors and glued blocks it may open or break.
-- [Programs](docs/programs.md): recording, editing, sharing and statues, every step a program can take, repeats, choices, clicks and questions, and when it runs.
-- [Example programs](docs/examples.md): twelve worked programs, from chest to chest on a lever to a doorman, a shopkeeper and a ferryman, each on one line to paste.
+- [Programs](docs/programs.md): recording, editing, sharing and statues, every step a program can take, repeats, choices, clicks and questions, goat horns, and when it runs.
+- [Example programs](docs/examples.md): fourteen worked programs, from chest to chest on a lever to a doorman, a shopkeeper and a ferry called over with a goat horn, each on one line to paste.
 - [Golem puzzles](docs/puzzles.md): the eight rooms, what each teaches, and the foreman's hints.
 - [The toolsmith will teach you](docs/toolsmith.md): the lessons a toolsmith gives with [Village Quests](https://github.com/fatlard1993/village-quests), from your first golem to a program that talks back.
 
