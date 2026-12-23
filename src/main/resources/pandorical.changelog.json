@@ -4,6 +4,9 @@
 		"Copper golems sort properly, remembering which chest holds what. Become one for a minute and show it a job, and it does that job instead: a tree farm, a sheep shearer, a shopkeeper, a guard."
 	],
 	"versions": {
+		"1.3.0": [
+			"With Big Boats, a program can say sail to and a berth's name: click the golem, pay, and it takes the helm and carries you there. The program editor has the step where a mod sails ships, and the example programs have a ferryman. Needs Pandorical 15.57.0."
+		],
 		"1.2.1": [
 			"The golem puzzles page shows a puzzle being played: the pen, its golem carrying the wheat through the gate it opened, and Foreman Pell at the side."
 		],
