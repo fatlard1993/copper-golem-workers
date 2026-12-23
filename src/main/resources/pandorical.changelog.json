@@ -4,6 +4,11 @@
 		"Copper golems sort properly, remembering which chest holds what. Become one for a minute and show it a job, and it does that job instead: a tree farm, a sheep shearer, a shopkeeper, a guard."
 	],
 	"versions": {
+		"1.4.0": [
+			"A golem can answer a goat horn: on horn runs its lines when anybody blows one it can hear, on horn ponder only for that call. The program editor has the step, and the example programs have a ferry you call over and a gate that opens to a horn. Needs Pandorical 15.58.0.",
+			"A golem given a program starts on it at once, where it could stand resting for a few seconds first.",
+			"A golem set back to sorting while it sails a ship docks her, where it sailed on to the berth."
+		],
 		"1.3.0": [
 			"With Big Boats, a program can say sail to and a berth's name: click the golem, pay, and it takes the helm and carries you there. The program editor has the step where a mod sails ships, and the example programs have a ferryman. Needs Pandorical 15.57.0."
 		],
