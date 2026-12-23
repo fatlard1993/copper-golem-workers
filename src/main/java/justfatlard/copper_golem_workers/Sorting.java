@@ -193,6 +193,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 				return;
 			}
 		}
+		if (program == null) this.dropRunner(golem);
 		if (this.target != null && !this.stillThere(level, golem, this.target)) this.letGo(body);
 		if (this.target == null) {
 			this.target = this.choose(level, golem, now);
@@ -229,6 +230,16 @@ public final class Sorting extends TransportItemsBetweenContainers {
 			this.passOver.put(at.key(), now + PASS_OVER_FOR);
 			this.letGo(body);
 		}
+	}
+
+	/** Its program was taken away: a voyage it was on ends, and it hears no more horns. */
+	private void dropRunner(CopperGolem golem) {
+		if (this.runner == null) return;
+		// quit came to Pandorical with sail; before it there was neither a voyage nor a horn to leave off.
+		if (justfatlard.pandorical.program.Draft.VERBS.contains("sail")) this.runner.quit();
+		else this.runner.stop();
+		this.runner = null;
+		RUNNING.remove(golem);
 	}
 
 	/** One tick at an open chest: look at it, stand still, play vanilla's animation, and at the end do it. */

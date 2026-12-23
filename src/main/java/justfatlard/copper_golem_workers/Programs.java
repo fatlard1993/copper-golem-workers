@@ -69,6 +69,9 @@ public final class Programs {
 			golem.removeAttached(PROGRAM);
 		} else {
 			golem.setAttached(PROGRAM, new Assignment(program, home));
+			// Taken up now, not after the rest it may be having: until then it is deaf to a horn. One only just
+			// set down has no way anywhere until it stands, and would fail its first step.
+			if (golem.onGround()) golem.getBrain().eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.TRANSPORT_ITEMS_COOLDOWN_TICKS);
 		}
 		FAILURES.remove(golem);
 		Rods.show(golem);
