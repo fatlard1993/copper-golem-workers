@@ -79,7 +79,7 @@ public final class ProgramScreen {
 		Map.entry("use on", "#D94A4A"),
 		Map.entry("use", "#D94A4A"), Map.entry("attack", "#D94A4A"),
 		Map.entry("break", "#B07A3A"), Map.entry("place", "#B07A3A"), Map.entry("place on", "#B07A3A"),
-		Map.entry("walk", "#5AAA5A"), Map.entry("look", "#5AAA5A"), Map.entry("wait", "#8A8A8A"), Map.entry("statue", "#8A8A8A"),
+		Map.entry("walk", "#5AAA5A"), Map.entry("sail", "#5AAA5A"), Map.entry("look", "#5AAA5A"), Map.entry("wait", "#8A8A8A"), Map.entry("statue", "#8A8A8A"),
 		Map.entry("repeat", "#9A5AD9"), Map.entry("if", "#9A5AD9"), Map.entry("else", "#9A5AD9"), Map.entry("end", "#9A5AD9"),
 		Map.entry("when", "#C8A020"), Map.entry("while", "#C8A020"),
 		Map.entry("on click", "#3AA8A8"), Map.entry("ask", "#3AA8A8"), Map.entry("show", "#3AA8A8"), Map.entry("choice", "#3AA8A8"), Map.entry("say", "#3AA8A8"));
@@ -90,7 +90,7 @@ public final class ProgramScreen {
 		Map.entry("use on", "#FFA02828"),
 		Map.entry("use", "#FFA02828"), Map.entry("attack", "#FFA02828"),
 		Map.entry("break", "#FF7A5020"), Map.entry("place", "#FF7A5020"), Map.entry("place on", "#FF7A5020"),
-		Map.entry("walk", "#FF2F7A2F"), Map.entry("look", "#FF2F7A2F"), Map.entry("wait", "#FF555555"), Map.entry("statue", "#FF555555"),
+		Map.entry("walk", "#FF2F7A2F"), Map.entry("sail", "#FF2F7A2F"), Map.entry("look", "#FF2F7A2F"), Map.entry("wait", "#FF555555"), Map.entry("statue", "#FF555555"),
 		Map.entry("repeat", "#FF6A2FA0"), Map.entry("if", "#FF6A2FA0"), Map.entry("else", "#FF6A2FA0"), Map.entry("end", "#FF6A2FA0"),
 		Map.entry("when", "#FF8A6A00"), Map.entry("while", "#FF8A6A00"),
 		Map.entry("on click", "#FF1F6F6F"), Map.entry("ask", "#FF1F6F6F"), Map.entry("show", "#FF1F6F6F"), Map.entry("choice", "#FF1F6F6F"), Map.entry("say", "#FF1F6F6F"));
@@ -416,14 +416,15 @@ public final class ProgramScreen {
 			// Rows of six: any more to a row and "repeat" or "place on" no longer fits its button.
 			int perVerbRow = 6;
 			int w = (INNER - 2 * (perVerbRow - 1)) / perVerbRow;
-			for (int i = 0; i < Draft.VERBS.size(); i++) {
-				String verb = Draft.VERBS.get(i);
+			List<String> verbs = offered();
+			for (int i = 0; i < verbs.size(); i++) {
+				String verb = verbs.get(i);
 				var add = button("add:" + verb, PAD + (i % perVerbRow) * (w + 2), y + (i / perVerbRow) * (BUTTON + 2), w, BUTTON, verb, hint(verb));
 				// A verb with no colour of its own gets the plain button, never a null one.
 				if (ACCENT.containsKey(verb)) add.prop(ComponentType.PROP_ACCENT, ACCENT.get(verb));
 				over.add(add);
 			}
-			y += (Draft.VERBS.size() + perVerbRow - 1) / perVerbRow * (BUTTON + 2);
+			y += (verbs.size() + perVerbRow - 1) / perVerbRow * (BUTTON + 2);
 		} else {
 			over.add(button("add:line", PAD, y, 60, BUTTON, "+ Line", "Add an empty line at the end"));
 			y += BUTTON + 2;
@@ -459,12 +460,19 @@ public final class ProgramScreen {
 		PandoricalApi.screens().open(player, screen.build());
 	}
 
+	/** Every verb a step can start with here: sail only where a mod sails ships. A Pandorical without the verb has no {@code sailing()} either, and is not asked. */
+	private static List<String> offered() {
+		if (!Draft.VERBS.contains("sail") || PandoricalApi.sailing().available()) return Draft.VERBS;
+		return Draft.VERBS.stream().filter(verb -> !verb.equals("sail")).toList();
+	}
+
 	private static String hint(String verb) {
 		return switch (verb) {
 			case "when", "while" -> "Say when it runs: " + verb + " a block is powered";
 			case "use on" -> "Use what it holds on the nearest creature of a kind: shears on a sheep, a bucket on a cow";
 			case "pick up" -> "Walk to items lying in reach, or around a place if one is given, and pick them up, as many as its hand holds";
 			case "place on" -> "Place what it holds on top of a block, where there is room: a sapling on grass";
+			case "sail" -> "Take the helm of the ship it is on, or the nearest docked one, and sail her to a berth by name. Name a berth with /ship-berth name, aboard a docked ship";
 			case "repeat" -> "Run the steps between this and its end a number of times";
 			case "if" -> "Run the steps between this and its else or end only when something holds: a block is or has something, is grown, full or empty, powered, someone is near, day, raining, hurt; or not";
 			case "else" -> "Inside an if: the steps after this run when it does not hold";
@@ -530,10 +538,10 @@ public final class ProgramScreen {
 					parts.add(text("join:" + i, x + 78, y + 7, shape.joins().get(0), INK));
 					parts.add(input("f:" + i + ":1", x + 104, y + 2, room - 104 - (readOnly ? 0 : POINT), fields.get(1), !readOnly));
 				}
-				case "walk", "look", "throw", "when", "while", "use on" -> {
+				case "walk", "look", "sail", "throw", "when", "while", "use on" -> {
 					parts.add(text("join:" + i, x, y + 7, shape.joins().get(0), INK));
 					int gap = switch (shape.verb()) {
-						case "walk", "look" -> 16;
+						case "walk", "look", "sail" -> 16;
 						case "throw" -> 40;
 						default -> 46;
 					};

@@ -37,7 +37,7 @@ With [PvP Dimensions](https://github.com/fatlard1993/pvp-dimensions) installed, 
 - [How it sorts](docs/sorting.md): what a sorting golem remembers, how much it carries, where an item with no chest of its own goes, and how far it reaches.
 - [Who it works for](docs/owners.md): claiming a golem, and the locked chests, doors and glued blocks it may open or break.
 - [Programs](docs/programs.md): recording, editing, sharing and statues, every step a program can take, repeats, choices, clicks and questions, and when it runs.
-- [Example programs](docs/examples.md): eleven worked programs, from chest to chest on a lever to a doorman and a shopkeeper, each on one line to paste.
+- [Example programs](docs/examples.md): twelve worked programs, from chest to chest on a lever to a doorman, a shopkeeper and a ferryman, each on one line to paste.
 - [Golem puzzles](docs/puzzles.md): the eight rooms, what each teaches, and the foreman's hints.
 - [The toolsmith will teach you](docs/toolsmith.md): the lessons a toolsmith gives with [Village Quests](https://github.com/fatlard1993/village-quests), from your first golem to a program that talks back.
 

@@ -80,6 +80,7 @@ sort
 | `wait <ticks>` | Stands still, up to 1200 ticks (a minute) |
 | `sort` | Files what it holds, as a sorting golem would |
 | `statue` | Turns into a statue where it stands, program and all: see [Statues](#statues) |
+| `sail to <berth>` | With [Big Boats](https://github.com/fatlard1993/big-boats): takes the helm of the ship it is on, or the nearest docked one, and sails her to a berth by its name, the player who clicked aboard. It works with its owner's rights to the ship. The fare goes back to the player if she does not get there: see [ferries](https://github.com/fatlard1993/big-boats/blob/main/docs/ferries.md) |
 | `on click` ... `end` | Lines that run when a player right-clicks it: see [Clicks and questions](#clicks-and-questions) |
 | `ask <words>` ... `end` | Asks the player who clicked, with a button for each `choice` |
 
@@ -87,7 +88,7 @@ An item is `any`, an id like `cobblestone`, or a tag like `#logs`. A place is a 
 
 Nearest means the nearest the golem can get to, within 16 blocks out and 8 up or down; for taking and putting, the nearest container that can do it. A chest behind a shut fence gate or iron door is not there for it, so a gate is a switch: open it and the golem works what is behind it, shut it and the golem goes on to the next nearest. `use` opens and shuts a fence gate, a wooden door or a trapdoor, so a program can open its own way in and shut it after. A golem opens wooden doors as it walks, so a wooden door shuts it out only when it is locked against the golem's owner. As with any mob, a block standing beside the fence is a step to climb over by, and a block within arm's reach over the fence is still in reach, as it would be for you. It tries the twelve nearest of a kind for a way to them; past twelve shut away, it finds none. The block a `when` or `while` line watches needs no way to it: a daylight sensor up on the roof works.
 
-Eleven worked programs are under [Example programs](examples.md).
+Twelve worked programs are under [Example programs](examples.md).
 
 ### Repeats and choices
 
@@ -149,7 +150,7 @@ end
 
 `on click` runs the lines down to its `end` when a player right-clicks the golem, any player; `on click with <item>` only for one holding that. The first that matches, in the order written, runs: the golem stops what it was doing, runs those lines, then starts its program again from the top. The rest of the time the program steps over them. A click nothing matches is the game's, as it always was. Sneak with an empty hand to open its programs, as ever, and sneak holding an item to use it on the golem the game's way: honeycomb, an axe.
 
-Inside, `clicker` is the player who clicked. `look at clicker` faces them; `take <item> from clicker` takes what they hold into the golem's empty hand, a payment; `give <item> to clicker` hands over what the golem holds, walking up to them first (`put <item> into clicker` says the same). `if clicker holding <item>` asks what is in their hand.
+Inside, `clicker` is the player who clicked. `look at clicker` faces them; `take <item> from clicker` takes what they hold into the golem's empty hand, a payment, all of it, or `take 1 emerald from clicker` for just that many; `give <item> to clicker` hands over what the golem holds, walking up to them first (`put <item> into clicker` says the same). `if clicker holding <item>` asks what is in their hand.
 
 `trade <item> for [count] <item>` sells what the golem holds: `trade diamond for 2 emerald`. With [Player Trade](https://github.com/fatlard1993/player-trade) installed it opens the trade screen, the golem's diamond on its side, and the golem accepts once the player has put two emeralds on theirs; anything past the price goes back to them. Without it, the two emeralds come out of the player's hand. With Player Trade, a `give` shows its item on that screen as a gift to accept, too. Turned down, closed or walked away from, the golem keeps what it offered and the run stops, as a failed step does.
 

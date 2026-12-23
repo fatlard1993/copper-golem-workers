@@ -1,0 +1,16 @@
+on click with emerald
+  ask Where to?
+  choice Harbour Town
+    take 1 emerald from clicker
+    sail to Harbour Town
+    put emerald into nearest chest
+  choice Lighthouse
+    take 1 emerald from clicker
+    sail to Lighthouse
+    put emerald into nearest chest
+  end
+end
+on click
+  ask The fare is an Emerald.
+  end
+end

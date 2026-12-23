@@ -255,3 +255,34 @@ To paste:
 ```
 if night; if not powered nearest lever; use nearest lever; end; else; if powered nearest lever; use nearest lever; end; end; wait 100
 ```
+
+### Ferryman
+
+With [Big Boats](https://github.com/fatlard1993/big-boats), a golem on the deck of a docked ship takes whoever clicks it to one of two berths, for an Emerald.
+
+```
+on click with emerald
+  ask Where to?
+  choice Harbour Town
+    take 1 emerald from clicker
+    sail to Harbour Town
+    put emerald into nearest chest
+  choice Lighthouse
+    take 1 emerald from clicker
+    sail to Lighthouse
+    put emerald into nearest chest
+  end
+end
+on click
+  ask The fare is an Emerald.
+  end
+end
+```
+
+To paste:
+
+```
+on click with emerald; ask Where to?; choice Harbour Town; take 1 emerald from clicker; sail to Harbour Town; put emerald into nearest chest; choice Lighthouse; take 1 emerald from clicker; sail to Lighthouse; put emerald into nearest chest; end; end; on click; ask The fare is an Emerald.; end; end
+```
+
+Name the two berths first: dock a ship in each and use `/ship-berth name Harbour Town` aboard her, then Lighthouse. Put a chest on deck for the fares, near the helm. She stays where she last went until somebody there sails back, so a busy crossing wants a ship and a golem at each end. The rest is in Big Boats' [ferry guide](https://github.com/fatlard1993/big-boats/blob/main/docs/ferries.md).
