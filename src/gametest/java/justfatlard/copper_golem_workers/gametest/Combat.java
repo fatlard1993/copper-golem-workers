@@ -130,15 +130,24 @@ public final class Combat implements FabricClientGameTest {
 			check(fought > 0, "the woken robot did not kill the husk: " + state(session, awake, second));
 			Kit.said("a placed statue woke as its placer's robot, sword in hand, and killed the husk in " + fought + " ticks");
 
-			// Where it stands when its step comes, asked each time: a golem still about may yet move.
-			int statued = Kit.waitFor(session, 600, () -> Kit.ask(session, server -> freezer.isRemoved()
-				&& server.overworld().getBlockState(freezer.blockPosition()).is(net.minecraft.tags.BlockTags.COPPER_GOLEM_STATUES)));
+			// By where it was last: turned to a statue in the middle of a tick, a golem on the move still finishes
+			// that tick's step, and may end it a block over from its statue.
+			int statued = Kit.waitFor(session, 600, () -> Kit.ask(session, server -> freezer.isRemoved() && statueOf(server.overworld(), freezer) != null));
 			check(statued > 0, "a program's statue step left no statue: " + Kit.ask(session, server -> "golem "
-				+ (freezer.isRemoved() ? "gone" : "still about") + " at " + freezer.blockPosition().toShortString() + ", which holds "
-				+ server.overworld().getBlockState(freezer.blockPosition()) + ", last failure " + Programs.lastFailure(freezer)));
+				+ (freezer.isRemoved() ? "gone, " + freezer.getRemovalReason() : "still about") + " at " + freezer.position() + ", health " + freezer.getHealth()
+				+ ", last failure " + Programs.lastFailure(freezer)));
+			Kit.said("the statue is " + Kit.ask(session, server -> statueOf(server.overworld(), freezer).subtract(freezer.blockPosition()).toShortString())
+				+ " from where its golem was last");
 			Kit.said("a program's statue step turned its golem to a statue");
 		});
 		Kit.passed("Combat");
+	}
+
+	private static BlockPos statueOf(ServerLevel level, CopperGolem golem) {
+		for (BlockPos pos : BlockPos.betweenClosed(golem.blockPosition().offset(-1, -1, -1), golem.blockPosition().offset(1, 1, 1))) {
+			if (level.getBlockState(pos).is(net.minecraft.tags.BlockTags.COPPER_GOLEM_STATUES)) return pos.immutable();
+		}
+		return null;
 	}
 
 	private static CopperGolem armed(ServerLevel level, BlockPos at, Smoke.Session session) {
