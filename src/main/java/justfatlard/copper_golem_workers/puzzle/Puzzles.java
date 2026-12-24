@@ -122,8 +122,10 @@ final class Puzzles {
 				for (int south = 0; south < 4; south++) room.set(8, 0, south, Blocks.OAK_FENCE);
 				room.container(11, 1, Blocks.CHEST);
 				room.container(3, 2, Blocks.BARREL, new ItemStack(Items.WHEAT, 8));
-				room.creature(EntityTypes.SHEEP, 10, 1);
-				room.creature(EntityTypes.SHEEP, 11, 2);
+				// At home in the pen's far corner, as far as the gate and no farther: one that strolled out while
+				// the golem had it open could not be brought back, and the level could not be won.
+				room.creature(EntityTypes.SHEEP, 10, 1).setHomeTo(room.at(12, 0, 0), 4);
+				room.creature(EntityTypes.SHEEP, 11, 2).setHomeTo(room.at(12, 0, 0), 4);
 				room.golem(5, 5, owner);
 			},
 			(room, players) -> room.count(11, 1, Items.WHEAT) >= 8
