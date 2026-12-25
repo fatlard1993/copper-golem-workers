@@ -4,6 +4,9 @@
 		"Copper golems sort properly, remembering which chest holds what. Become one for a minute and show it a job, and it does that job instead: a tree farm, a sheep shearer, a shopkeeper, a guard."
 	],
 	"versions": {
+		"1.4.1": [
+			"The pen puzzle's sheep no longer stroll out while the golem has the gate open, which left it impossible to win."
+		],
 		"1.4.0": [
 			"A golem can answer a goat horn: on horn runs its lines when anybody blows one it can hear, on horn ponder only for that call. The program editor has the step, and the example programs have a ferry you call over and a gate that opens to a horn. Needs Pandorical 15.58.0.",
 			"A golem given a program starts on it at once, where it could stand resting for a few seconds first.",
