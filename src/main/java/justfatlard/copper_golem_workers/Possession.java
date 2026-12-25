@@ -16,6 +16,7 @@ import justfatlard.pandorical.program.ItemMatch;
 import justfatlard.pandorical.program.Program;
 import justfatlard.pandorical.program.Step;
 import justfatlard.pandorical.program.Target;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -140,10 +141,11 @@ public final class Possession {
 
 	static void register() {
 		ServerTickEvents.END_SERVER_TICK.register(Possession::tick);
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-			finish(handler.getPlayer(), true, false);
-			// After finish, which can put a player still held at the gate on the list.
-			ARRIVING.remove(handler.getPlayer().getUUID());
+		// Not the networking DISCONNECT event, which can come on the network's thread. By now a gate may have
+		// let go of whoever it held, so only a recording is ended: a stash still waiting stays on them.
+		ServerPlayerEvents.LEAVE.register(player -> {
+			if (isPossessing(player)) finish(player, true, false);
+			ARRIVING.remove(player.getUUID());
 		});
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> arrived(handler.getPlayer()));
 		ServerTickEvents.END_SERVER_TICK.register(Possession::letIn);
