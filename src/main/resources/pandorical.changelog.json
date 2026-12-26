@@ -4,6 +4,9 @@
 		"Copper golems sort properly, remembering which chest holds what. Become one for a minute and show it a job, and it does that job instead: a tree farm, a sheep shearer, a shopkeeper, a guard."
 	],
 	"versions": {
+		"1.4.2": [
+			"A connection dropping while you are a golem always gives you your own things back, where a badly timed drop could lose or double them."
+		],
 		"1.4.1": [
 			"The pen puzzle's sheep no longer stroll out while the golem has the gate open, which left it impossible to win."
 		],
