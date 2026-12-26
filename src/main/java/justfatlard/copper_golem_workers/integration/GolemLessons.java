@@ -133,20 +133,21 @@ public final class GolemLessons {
 			lessons(),
 			new LessonApi.Openings(
 				LessonApi.lines(
-					"{former} is gone. They had you teaching golems, and a golem half taught is worse than one left sorting. ",
-					"You were learning golems off {former}, weren't you. I'd not have butted in while they were about. Since they aren't: ",
-					"*sets down a copper ingot* {former}'s student. I know about how far they got you. "),
+					"{former} has died, and I'm sorry. They were teaching you to program golems, and I can teach you the rest. ",
+					"I know {former} was teaching you to program golems. I can carry on now that they've died. ",
+					"You were {former}'s student. I'll start from where they stopped. "),
 				LessonApi.lines(
-					"I've the next one for you when you've a minute. Bring your golem's programs with you. In your head is fine.",
-					"*tapping a copper rod* There's another lesson when you want it. The golems aren't going anywhere.",
-					"Next one's ready. It's one more word. They're all only one more word."),
+					"I've got your next golem lesson ready. Ask me for work when you have a minute.",
+					"I can teach you something else about golems. Ask me for work when you want to start.",
+					"Your next golem lesson is ready. It's only one more word to learn."),
 				LessonApi.lines(
-					"{former} is gone. There's a golem by their workshop still doing the last thing they showed it.",
-					"You'll have heard about {former}. They were teaching you to talk to golems, weren't they."),
+					"{former} has died. They were teaching you to program golems, weren't they? I can teach you the rest if "
+						+ "you ask me for work.",
+					"I heard about {former}. I know golems too, so ask me for work if you want to finish your lessons."),
 				LessonApi.lines(
-					"*watches a golem go by* One of yours? It isn't wandering. Somebody taught you to say nearest.",
-					"You've not once asked me why your golem is puffing smoke. That means you know to ask it.",
-					"{mentor} taught you golems, didn't they. They always start people on Record.")),
+					"You know how to program a copper golem! Somebody taught you well.",
+					"I hear you can write a program for a copper golem. Not many people can.",
+					"{mentor} taught you to program golems, didn't they? They're a good teacher.")),
 			new LessonApi.Hooks() {
 				/** The work is a program, and the program is the player's: shown, never handed over. */
 				@Override
@@ -162,9 +163,10 @@ public final class GolemLessons {
 				@Override
 				public void onGraduate(ServerPlayer player, ServerLevel world, LessonApi.Teacher teacher) {
 					teacher.give(new ItemStack(Items.HONEYCOMB, 4));
-					teacher.says("Honeycomb. Rub it on a golem and its copper stops going green, so it never turns into a statue by itself.");
-					teacher.laterInTheVillage("Somewhere near the village a copper golem is carrying a stack from one chest to another, "
-						+ "and back again, and nobody is telling it to.", 0);
+					teacher.says("Here's some honeycomb. Use it on a copper golem and it stops going green. A golem that goes "
+						+ "fully green turns into a statue.");
+					teacher.laterInTheVillage("I heard you finished all the golem lessons. Now you can have one carry things "
+						+ "between your chests all day!", 0);
 				}
 			}));
 	}
@@ -172,82 +174,91 @@ public final class GolemLessons {
 	private static List<LessonApi.Lesson> lessons() {
 		return List.of(
 			new LessonApi.Lesson(
-				"You've seen the copper golems shuffling things about. One of them can work for you. Sneak and right-click one "
-					+ "with an empty hand and it's yours. Do it again and press Record. For a minute you are the golem. Open one "
-					+ "chest, then another, and hold sneak to stop. Then come and tell me what it wrote down.",
-				"record a golem taking from one chest and putting in another, then see {name}",
-				"Sneak, empty hand, Record. Hold sneak to stop.",
-				"*looks at the golem's rod* Two lines. Take from here, put into there. That's a program. You didn't write it, you did "
-					+ "it, and the golem wrote it down for you.",
-				"Open its programs again and press Text. Same two lines, as words. Every program is only lines like those, read from "
-					+ "the top down and then round again from the top.",
+				"A copper golem can work for you. Sneak and right-click one with an empty hand, and it's yours. Do the same "
+					+ "again and press Record. Now show it the job: take something from one chest, put it in another, "
+					+ "and hold sneak to stop. You have a minute. Then come and tell me.",
+				"record a copper golem taking from one chest and putting in another, then tell {name}",
+				"Well done, that's your first program.",
+				"Your golem has written down two steps: take from this chest, and put into that one. That's a program, and the "
+					+ "golem will repeat it.",
+				"If you open its programs and press Text, you can read those steps as words. The golem starts at the top line, "
+					+ "goes down to the bottom, and then starts again.",
 				Items.CHEST, RECORDED, 6),
 
 			new LessonApi.Lesson(
-				"Your program is full of numbers. Those numbers are one exact chest. Move it a block and your golem stands there "
-					+ "puzzled. Change the numbers to the words nearest chest, so the line says take any from nearest chest. "
-					+ "Then come and see me.",
-				"change a golem program to say nearest instead of numbers, then see {name}",
-				"Write nearest chest, not numbers, and it finds its own.",
-				"Good. Nearest means the closest one it can walk to, sixteen blocks around and eight up or down. Numbers are for the "
-					+ "one block that matters. Words are for any block that will do.",
-				"Any block name goes after nearest: nearest barrel, nearest lever. A # in front means a whole family, so #logs is every "
-					+ "kind of log. And home is where it stood when you gave it the program. walk to home sends it back.",
+				"The numbers in your golem's program are the exact places of your chests. If you move a chest, the golem can't "
+					+ "find it. Change the numbers to the words nearest chest, so the line says: take any from nearest "
+					+ "chest. Then come and tell me.",
+				"change a golem program to say nearest instead of numbers, then tell {name}",
+				"Well done, now it can find a chest by itself.",
+				"Nearest means the closest one the golem can walk to, up to 16 blocks away and 8 blocks up or down. Use "
+					+ "numbers when it has to be one exact block, and nearest when any will do.",
+				"You can put any block after nearest, like nearest barrel or nearest lever. A # means a whole group, so #logs "
+					+ "is every kind of log. Home is where the golem stood when you gave it the program, so walk to "
+					+ "home sends it back there.",
 				Items.COMPASS, NEAREST, 6),
 
 			new LessonApi.Lesson(
-				"A golem runs its program over and over, all day, whether you want it to or not. Give it a first line that says "
-					+ "when powered nearest lever. Put a lever by it. Now it waits.",
-				"start a golem program with when powered, then see {name}",
-				"when powered: once each time. while powered: as long as it's on.",
-				"*flicks a pretend lever* There. It does its lines once every time the lever goes on, and stands still the rest of the "
-					+ "time. A button, a pressure plate or a daylight sensor works the same way.",
-				"Now the thing nobody finds out alone. When a golem puffs smoke and walks off, a step went wrong. Look at it and type "
-					+ "/golem program. It tells you which line, and why. Most times the chest was full.",
+				"A golem repeats its program all day. If you only want it to work sometimes, make the first line say: when "
+					+ "powered nearest lever. Then put a lever near the golem. It will wait until you switch the lever "
+					+ "on. Come and tell me when you've done it.",
+				"start a golem program with when powered, then tell {name}",
+				"Well done, now it waits for you.",
+				"With when powered, the golem does its steps once each time the lever is switched on. With while powered, it "
+					+ "keeps going for as long as the lever is on. Buttons, pressure plates and daylight detectors "
+					+ "work too.",
+				"If a golem puffs smoke and walks away, one of its steps went wrong. Look at the golem and type /golem "
+					+ "program, and it tells you which line and why. Usually the chest was full.",
 				Items.LEVER, WHEN, 8),
 
 			new LessonApi.Lesson(
-				"Now teach it to look before it walks. Write an if. if nearest barrel has any, then the steps, then end. It only does "
-					+ "those steps when there's something in the barrel.",
-				"write a golem program with an if in it, then see {name}",
-				"if, then the steps, then end. Every if needs its own end.",
-				"An if asks its question right where the golem stands. It doesn't walk anywhere to ask. Yes, and it does the lines "
-					+ "inside. No, and it skips to the end.",
-				"Put else before the end, and the lines after it run when the answer is no. There are lots of questions: is grown, for "
-					+ "crops. holding. night. raining. monster near. Put not in front of any of them to turn it round.",
+				"A golem can check something before it does a job. Write: if nearest barrel has any. Put the steps under that, "
+					+ "and then a line that says end. It only does those steps when there's something in the barrel. "
+					+ "Tell me when you've written one.",
+				"write a golem program with an if in it, then tell {name}",
+				"Well done. Remember that every if needs its own end.",
+				"The golem checks from where it's standing, without walking over. If the answer is yes, it does the steps "
+					+ "between if and end. If it's no, it skips them.",
+				"Put else before the end, and the steps after it happen when the answer is no. You can also ask if a crop is "
+					+ "grown, if it's holding something, if it's night, if it's raining, or if there's a monster near. "
+					+ "Put not in front to ask the opposite.",
 				Items.BARREL, IF, 8),
 
 			new LessonApi.Lesson(
-				"Doing a thing three times is three times the writing. Unless you write repeat 3, then the steps, then end. Make a "
-					+ "program with a repeat in it.",
-				"write a golem program with a repeat in it, then see {name}",
-				"repeat 3, then the steps, then end. Up to a thousand times.",
-				"Repeat does the counting for you. When the count runs out it carries on from the line after the end.",
-				"Repeats and ifs go inside each other. The tree farm everyone copies is an if with a repeat inside it, and another if "
-					+ "inside that, chopping logs until there are none. In the blocks view, the end comes with the repeat, and new steps go "
-					+ "inside until you press end.",
+				"If you want a golem to do something three times, you don't have to write it three times. Write repeat 3, then "
+					+ "the steps, then end. Make a program with a repeat in it and tell me.",
+				"write a golem program with a repeat in it, then tell {name}",
+				"Well done. A repeat can go up to 1,000 times.",
+				"The golem does the steps between repeat and end as many times as you said, and then goes on to the line after "
+					+ "end.",
+				"You can put repeats and ifs inside each other. To chop down a tree, check for a log with an if, and put a "
+					+ "repeat inside it that chops until there are none left. If you're using blocks instead of text, "
+					+ "press end when you've put in all the steps that belong inside.",
 				Items.REPEATER, REPEAT, 10),
 
 			new LessonApi.Lesson(
-				"Your golem can talk. Write on click, then ask Hello, what do you need?, then end, and end again. When anybody "
-					+ "right-clicks it, the question comes up on their screen.",
-				"write a golem program with on click and ask, then see {name}",
-				"on click runs when someone clicks it. ask puts up buttons.",
-				"*laughs* Every golem I know just stands there. Yours asks you things. Put choice lines under the ask, one for each "
-					+ "button, and the steps under a choice run when that button is pressed.",
-				"Inside an on click, clicker means whoever clicked. take emerald from clicker. give diamond to clicker. That's a shop that "
-					+ "minds itself. You can still sneak and click it with an empty hand to open its programs.",
+				"Your golem can talk to people! Write these four lines: on click, then ask Hello, what do you need?, then end, "
+					+ "then end again. When somebody right-clicks the golem, they'll see the question. Tell me when it "
+					+ "works.",
+				"write a golem program with on click and ask, then tell {name}",
+				"Well done, now it talks!",
+				"To give people answers to pick from, put lines that start with choice under the ask. Each choice is a button, "
+					+ "and the steps under it happen when somebody presses that button.",
+				"Inside on click, the word clicker means the person who clicked. So take emerald from clicker, then give "
+					+ "diamond to clicker, makes a shop. You can still sneak and right-click the golem with an empty "
+					+ "hand to open its programs.",
 				Items.EMERALD, TALKS, 10),
 
 			new LessonApi.Lesson(
-				"Last one. Open your golem's programs and press Statue. It turns to copper where it stands, program and all. Break it "
-					+ "with a pickaxe and bring it to me.",
-				"bring {name} a golem statue that carries a program",
-				"A statue keeps its program. Set it down and it wakes up working.",
-				"*turns the statue over and reads it* There it is, kept in the copper. Set this down anywhere and it wakes up yours, "
-					+ "running from the top, and where you set it is its new home.",
-				"So now you can carry workers in your pocket, and statues of the same program stack. Press Share to give a program to a "
-					+ "friend, or put it on the server for everyone. One that says nearest works for them too.",
+				"This is the last lesson. Open your golem's programs and press Statue. The golem turns into a statue and keeps "
+					+ "its program. Break the statue with a pickaxe and bring it to me.",
+				"show {name} a golem statue that carries a program",
+				"Well done! You can keep the statue.",
+				"When you put the statue down, it turns back into your golem and starts its program from the top. Wherever you "
+					+ "put it is its new home.",
+				"Statues with the same program stack, so you can carry a lot of golems at once. You can also press Share to "
+					+ "give a program to a friend, or to everybody on the server. Programs that say nearest will work "
+					+ "for them too.",
 				Items.COPPER_GOLEM_STATUE.weathering().unaffected(), STATUE, 12));
 	}
 }
