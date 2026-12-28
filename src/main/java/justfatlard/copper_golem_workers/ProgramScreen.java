@@ -295,7 +295,8 @@ public final class ProgramScreen {
 			return InteractionResult.SUCCESS;
 		}
 		ServerLevel level = (ServerLevel) player.level();
-		BlockPos pos = clicked;
+		// Placing goes against the face clicked, as it does from the hand: the block clicked is in the way of it.
+		BlockPos pos = shape.verb().equals("place") && !level.getBlockState(clicked).canBeReplaced() ? clicked.relative(face) : clicked;
 		CopperGolem golem = level.getEntity(pointing.editing().golem) instanceof CopperGolem there ? there : null;
 		List<Capture.Choice> choices = Capture.of(level, golem, shape.verb(), pos);
 		Capture.Choice first = Capture.first(choices);

@@ -100,6 +100,10 @@ public final class PointingAt implements FabricClientGameTest {
 			point(session, "point:2:0", wheat, Direction.UP);
 			reads(session, 2, "break nearest grown wheat", "ripe wheat");
 			press(session, "chosen", Map.of());
+
+			press(session, "add:place", Map.of());
+			point(session, "point:3:0", center.below(), Direction.UP);
+			reads(session, 3, "place " + where(center), "the floor for a place");
 			press(session, "close", Map.of());
 			Kit.said("pointed at a chest for a put; the screen came back with the take still there");
 		});
