@@ -409,6 +409,14 @@ public final class Possession {
 
 	// Ending.
 
+	/**
+	 * Ends a recording before something else takes or gives back all a player carries, a game's door or a
+	 * level started over: what they hold until then is the golem's, and their own things are in the stash.
+	 */
+	public static void endFor(ServerPlayer player) {
+		if (isPossessing(player)) finish(player, true, false);
+	}
+
 	static void finish(ServerPlayer player, boolean keep) {
 		finish(player, keep, true);
 	}
