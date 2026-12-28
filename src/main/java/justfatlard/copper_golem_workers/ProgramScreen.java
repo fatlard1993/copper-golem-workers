@@ -249,7 +249,7 @@ public final class ProgramScreen {
 					POINTING.remove(entry.getKey());
 					reopen(player, pointing, player.isShiftKeyDown() ? "Kept as it was" : "Pointing ran out: kept as it was");
 				} else if (server.overworld().getGameTime() % 20 == 0) {
-					player.sendOverlayMessage(Component.literal("Click the block for this step. Sneak to keep it as it is."));
+					player.sendOverlayMessage(Component.literal("Right-click the block for this step. Sneak to keep it as it is."));
 				}
 			}
 		});
@@ -862,7 +862,7 @@ public final class ProgramScreen {
 				EDITING.remove(player.getUUID());
 				POINTING.put(player.getUUID(), new Pointing(editing, current.id, number(parts[1], -1), number(parts[2], -1),
 					player.level().getGameTime() + POINT_TICKS));
-				player.sendOverlayMessage(Component.literal("Click the block for this step. Sneak to keep it as it is."));
+				player.sendOverlayMessage(Component.literal("Right-click the block for this step. Sneak to keep it as it is."));
 			}
 			case "close" -> {
 				PandoricalApi.screens().close(player, editing.screenId);

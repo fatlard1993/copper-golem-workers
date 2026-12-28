@@ -50,6 +50,8 @@ public final class GolemPuzzles implements ArenaGame {
 		int level;
 		boolean solved;
 		int heldFor;
+		/** A PvP Dimensions that asks for {@link #hint} draws it and the status on a corner board, and leaves the line above the hotbar alone. */
+		boolean onABoard;
 		@Nullable GameRun run;
 		/** The program each golem of the room was last seen with: a different one starts the job afresh. */
 		final Map<UUID, String> given = new HashMap<>();
@@ -61,7 +63,14 @@ public final class GolemPuzzles implements ArenaGame {
 
 	private static final Identifier LAST = Main.id("puzzle_golems");
 
+	/** How many ticks a line that answers something stays above the hotbar before the job is back there. */
+	private static final int BRIEFLY = 80;
+
 	private final Map<String, State> states = new HashMap<>();
+
+	private record Said(String line, long until) {}
+
+	private final Map<UUID, Said> said = new HashMap<>();
 
 	public GolemPuzzles() {
 		Possession.ENDED.register(this::shown);
@@ -74,7 +83,7 @@ public final class GolemPuzzles implements ArenaGame {
 			}
 			// Whatever they hold: a level may have put it there, and nothing in here is for using on a golem.
 			if (player.isShiftKeyDown()) return hand == InteractionHand.MAIN_HAND ? Owners.opened(server, golem) : InteractionResult.FAIL;
-			server.sendOverlayMessage(Component.literal("Your golem has to do the job, not you. Sneak and right-click for its programs"));
+			say(server, "Your golem has to do the job, not you. Sneak and right-click for its programs", BRIEFLY);
 			return InteractionResult.FAIL;
 		});
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
@@ -111,6 +120,12 @@ public final class GolemPuzzles implements ArenaGame {
 		return level + ". " + puzzle(level).name();
 	}
 
+	/** Above the hotbar, where a match with no corner board writes {@link #status} every other second: that says this too, until it is read. */
+	private void say(ServerPlayer player, String line, int ticks) {
+		said.put(player.getUUID(), new Said(line, player.level().getGameTime() + ticks));
+		player.sendOverlayMessage(Component.literal(line));
+	}
+
 	// --- The run ---
 
 	@Override
@@ -125,13 +140,14 @@ public final class GolemPuzzles implements ArenaGame {
 			for (CopperGolem golem : room(run).golems()) if (Owners.of(golem) == null) golem.setAttached(Owners.OWNER, player.getUUID());
 		}
 		ready(run, state, player);
-		player.sendOverlayMessage(Component.literal(hint(run, player)));
+		say(player, job(run, player), BRIEFLY);
 	}
 
 	@Override
 	public void left(GameRun run, ServerPlayer player) {
 		State state = states.get(run.id());
 		if (state != null) state.hintsShown.remove(player.getUUID());
+		said.remove(player.getUUID());
 		Puzzles.takeBack(player);
 	}
 
@@ -151,7 +167,7 @@ public final class GolemPuzzles implements ArenaGame {
 		}
 		if (givenAnother(run, state)) {
 			putBack(run, state);
-			for (ServerPlayer player : run.players()) player.sendOverlayMessage(Component.literal("A new program: the room is back as it was"));
+			for (ServerPlayer player : run.players()) say(player, "A new program: the room is back as it was", BRIEFLY);
 			return;
 		}
 		Puzzles.Puzzle puzzle = puzzle(state.level);
@@ -167,7 +183,7 @@ public final class GolemPuzzles implements ArenaGame {
 	public InteractionResult useBlock(GameRun run, ServerPlayer player, BlockPos pos, InteractionHand hand) {
 		// While they are the golem, the click is the golem's, whichever of the two is asked about it first.
 		if (!room(run).holds(pos) || Possession.isPossessing(player) || ProgramScreen.pointing(player) || !worked(run.level().getBlockState(pos))) return InteractionResult.PASS;
-		player.sendOverlayMessage(Component.literal("Your golem has to do that, not you"));
+		say(player, "Your golem has to do that, not you", BRIEFLY);
 		return InteractionResult.FAIL;
 	}
 
@@ -182,11 +198,22 @@ public final class GolemPuzzles implements ArenaGame {
 	@Override
 	public @Nullable String status(GameRun run, ServerPlayer player) {
 		State state = state(run);
+		if (!state.onABoard) {
+			// What they are showing the golem is counted on that line, and pointing for a step says how there.
+			if (Possession.isPossessing(player) || ProgramScreen.pointing(player)) return null;
+			Said last = said.get(player.getUUID());
+			return last != null && player.level().getGameTime() < last.until() ? last.line() : job(run, player);
+		}
 		return (state.solved ? "Solved: " : "Level " + state.level + " of " + levels() + ": ") + puzzle(state.level).name();
 	}
 
 	/** A line kept under {@link #status}, by a PvP Dimensions that has one; not an override, for the ones that do not. */
 	public String hint(GameRun run, ServerPlayer player) {
+		state(run).onABoard = true;
+		return job(run, player);
+	}
+
+	private String job(GameRun run, ServerPlayer player) {
 		State state = state(run);
 		if (state.solved) return state.level >= levels() ? "Solved! That was the last room" : "Solved! See Pell for the next room";
 		return puzzle(state.level).job() + (state.asked.contains(player.getUUID()) ? "" : ". Pell can help");
@@ -286,7 +313,7 @@ public final class GolemPuzzles implements ArenaGame {
 		else state.foreman.moveTo(room.at(1, 0, 7), 180F);
 		for (ServerPlayer player : players) {
 			ready(run, state, player);
-			player.sendOverlayMessage(Component.literal(hint(run, player)));
+			say(player, job(run, player), BRIEFLY);
 		}
 	}
 
@@ -314,7 +341,7 @@ public final class GolemPuzzles implements ArenaGame {
 		for (ServerPlayer player : run.players()) {
 			run.solve(player, state.level);
 			player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1F, 1F);
-			player.sendOverlayMessage(Component.literal(hint(run, player)));
+			say(player, job(run, player), BRIEFLY);
 		}
 		if (!run.alone() && state.level >= levels()) run.winTogether("every room's job done by a golem");
 	}
