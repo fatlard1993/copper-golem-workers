@@ -148,7 +148,7 @@ final class Puzzles {
 			(room, owner) -> {
 				for (int east = 3; east <= 9; east++) {
 					room.set(east, -1, 1, Blocks.FARMLAND.defaultBlockState().setValue(BlockStateProperties.MOISTURE, 7));
-					room.set(east, 0, 1, Blocks.CARROTS.defaultBlockState().setValue(CropBlock.AGE, CropBlock.MAX_AGE));
+					room.plant(east, 1, Blocks.CARROTS.defaultBlockState().setValue(CropBlock.AGE, CropBlock.MAX_AGE));
 				}
 				room.container(6, 4, Blocks.CHEST);
 				room.golem(6, 5, owner);

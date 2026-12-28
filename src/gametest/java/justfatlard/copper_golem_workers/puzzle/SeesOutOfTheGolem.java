@@ -37,6 +37,7 @@ public final class SeesOutOfTheGolem implements FabricClientGameTest {
 				return null;
 			});
 			session.waitTicks(10);
+			check(ask(session, server -> !room.level().getBlockState(carrot).isAir()), "there is no carrot to break, so breaking it proves nothing");
 			context.getInput().holdMouseFor(InputConstants.MOUSE_BUTTON_LEFT, 20);
 			session.waitTicks(10);
 			check(ask(session, server -> room.level().getBlockState(carrot).isAir()), "a carrot could not be broken while recording in a match");

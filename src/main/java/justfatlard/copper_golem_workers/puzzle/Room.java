@@ -108,6 +108,11 @@ record Room(ServerLevel level, BlockPos origin, List<CopperGolem> keeping) {
 		set(east, up, south, block.defaultBlockState());
 	}
 
+	/** A crop put in with nothing asked of it yet: a new arena is still dark when its room is built, and in the dark a crop falls out of the ground. */
+	void plant(int east, int south, BlockState crop) {
+		level.setBlock(at(east, 0, south), crop, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+	}
+
 	/** A container put down facing the gallery, holding these. */
 	void container(int east, int south, Block block, ItemStack... items) {
 		BlockState state = block.defaultBlockState();
