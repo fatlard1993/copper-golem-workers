@@ -4,6 +4,9 @@
 		"Copper golems sort properly, remembering which chest holds what. Become one for a minute and show it a job, and it does that job instead: a tree farm, a sheep shearer, a shopkeeper, a guard."
 	],
 	"versions": {
+		"1.4.4": [
+			"Leaving or joining a match while recording a golem no longer loses your things."
+		],
 		"1.4.3": [
 			"The toolsmith's golem lessons say exactly what to do, in plain words."
 		],
