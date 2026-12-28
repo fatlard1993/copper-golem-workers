@@ -64,6 +64,8 @@ public final class ProgramScreen {
 	private static final String PASTE_LENGTH = "8192";
 	/** The width of the button at the end of a place box that points at a block for it. */
 	private static final int POINT = 14;
+	/** Who and where to share a program with, three rows of six of them at most. */
+	private static final int MOST_CHOICES = 18;
 	/** How long pointing waits for a click before giving up. */
 	private static final int POINT_TICKS = 60 * 20;
 
@@ -371,8 +373,11 @@ public final class ProgramScreen {
 		over.add(tab("view:text", WIDTH - PAD - 42, y, 42, "Text", editing.view == View.TEXT));
 		y += BUTTON + 4;
 
-		// Below the list: three rows of verbs, the problem line and the bottom buttons.
-		int rows = Math.max(3, Math.min(8, (PandoricalApi.screens().viewport(player).height() - y - 110) / ROW));
+		// The list has what room the window leaves it: under it stand the verbs or whatever is in their place, the problem line and the bottom buttons.
+		int choosing = editing.sharing ? rowsOfSix(Math.min(MOST_CHOICES, player.level().getServer().getPlayerList().getPlayers().size() + 2))
+			: readOnly || editing.view == View.TEXT ? 1 : rowsOfSix(offered().size());
+		int below = 4 + choosing * (BUTTON + 2) + 2 + 12 + BUTTON + PAD;
+		int rows = Math.clamp((PandoricalApi.screens().viewport(player).height() - y - below) / ROW, 1, 8);
 		List<ComponentDef> rowDefs = new ArrayList<>();
 		for (int i = 0; i < lines.size(); i++) {
 			List<ComponentBuilder> parts = editing.view == View.BLOCKS ? block(i, lines.get(i), depths.get(i), bad.contains(i), readOnly) : textLine(i, lines.get(i), bad.contains(i), readOnly);
@@ -399,7 +404,7 @@ public final class ProgramScreen {
 					: publishable ? "Put it on the server, for anyone to run or copy whenever they like" : "Save it first")
 				.prop(ComponentType.PROP_ENABLED, String.valueOf(publishable)));
 			for (ServerPlayer other : player.level().getServer().getPlayerList().getPlayers()) {
-				if (other == player || choices.size() >= 3 * perRow2 - 1) continue;
+				if (other == player || choices.size() >= MOST_CHOICES - 1) continue;
 				String name = other.getGameProfile().name();
 				choices.add(button("give:" + other.getUUID(), 0, 0, w, BUTTON, name, "Offer " + name + " a copy, to keep or turn down"));
 			}
@@ -407,7 +412,7 @@ public final class ProgramScreen {
 			for (int i = 0; i < choices.size(); i++) {
 				over.add(choices.get(i).bounds(PAD + (i % perRow2) * (w + 2), y + (i / perRow2) * (BUTTON + 2), w, BUTTON));
 			}
-			y += (choices.size() + perRow2 - 1) / perRow2 * (BUTTON + 2);
+			y += rowsOfSix(choices.size()) * (BUTTON + 2);
 		} else if (readOnly) {
 			over.add(text("readonly", PAD, y + 4, current.shared != null ? "Shared by " + current.shared.authorName() + ": copy it to make one you can change."
 				: "Built in: copy it to make one you can change.", FAINT));
@@ -424,7 +429,7 @@ public final class ProgramScreen {
 				if (ACCENT.containsKey(verb)) add.prop(ComponentType.PROP_ACCENT, ACCENT.get(verb));
 				over.add(add);
 			}
-			y += (verbs.size() + perVerbRow - 1) / perVerbRow * (BUTTON + 2);
+			y += rowsOfSix(verbs.size()) * (BUTTON + 2);
 		} else {
 			over.add(button("add:line", PAD, y, 60, BUTTON, "+ Line", "Add an empty line at the end"));
 			y += BUTTON + 2;
@@ -458,6 +463,10 @@ public final class ProgramScreen {
 			ComponentType.PROP_BACKGROUND, "#30000000"), rowDefs);
 		editing.screenId = screen.screenId();
 		PandoricalApi.screens().open(player, screen.build());
+	}
+
+	private static int rowsOfSix(int buttons) {
+		return (buttons + 5) / 6;
 	}
 
 	/** Every verb a step can start with here: sail only where a mod sails ships. A Pandorical without the verb has no {@code sailing()} either, and is not asked. */
