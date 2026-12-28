@@ -126,6 +126,7 @@ public final class GolemPuzzles implements ArenaGame {
 	public void left(GameRun run, ServerPlayer player) {
 		State state = states.get(run.id());
 		if (state != null) state.hintsShown.remove(player.getUUID());
+		Puzzles.takeBack(player);
 	}
 
 	@Override
@@ -282,9 +283,9 @@ public final class GolemPuzzles implements ArenaGame {
 		outfit(state, player);
 	}
 
-	/** What the level hands out, and nothing else of the room's. */
+	/** What the level hands out, and nothing kept from the last one; what is the player's own stays, where a match lets it in. */
 	private static void outfit(State state, ServerPlayer player) {
-		player.getInventory().clearContent();
+		Puzzles.takeBack(player);
 		Puzzles.Outfit outfit = puzzle(state.level).outfit();
 		if (outfit != null && !state.solved) outfit.hand(player);
 	}

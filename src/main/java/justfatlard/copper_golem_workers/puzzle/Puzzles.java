@@ -2,12 +2,16 @@ package justfatlard.copper_golem_workers.puzzle;
 
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.sheep.Sheep;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
@@ -202,14 +206,14 @@ final class Puzzles {
 			List.of("on click with emerald\n  take emerald from clicker\n  put emerald into nearest chest\n  take diamond from nearest barrel\n  give diamond to clicker\nend"),
 			0, GALLERY,
 			(room, owner) -> {
-				room.container(9, 2, Blocks.BARREL, new ItemStack(Items.DIAMOND));
+				room.container(9, 2, Blocks.BARREL, ofTheRoom(Items.DIAMOND));
 				room.container(3, 2, Blocks.CHEST);
 				room.golem(6, 4, owner);
 			},
 			(room, players) -> room.count(3, 2, Items.EMERALD) >= 1
 				&& players.stream().anyMatch(player -> player.getInventory().contains(stack -> stack.is(Items.DIAMOND))),
 			player -> {
-				if (!player.getInventory().contains(stack -> stack.is(Items.EMERALD))) player.getInventory().add(new ItemStack(Items.EMERALD));
+				if (!player.getInventory().contains(stack -> stack.is(Items.EMERALD))) player.getInventory().add(ofTheRoom(Items.EMERALD));
 			})
 	);
 
@@ -217,6 +221,25 @@ final class Puzzles {
 	static boolean shutIn(Room room, ServerPlayer player) {
 		BlockState gate = room.level().getBlockState(room.at(10, 0, 4));
 		return gate.is(Blocks.OAK_FENCE_GATE) && !gate.getValue(FenceGateBlock.OPEN) && room.within(ServerPlayer.class, 9, 0, 12, 3).contains(player);
+	}
+
+	private static final String OF_THE_ROOM = "copper_golem_workers_puzzle";
+
+	/** One of an item that is the level's and not the player's, marked so {@link #takeBack} finds it on them. */
+	private static ItemStack ofTheRoom(Item item) {
+		ItemStack stack = new ItemStack(item);
+		CompoundTag mark = new CompoundTag();
+		mark.putBoolean(OF_THE_ROOM, true);
+		stack.set(DataComponents.CUSTOM_DATA, CustomData.of(mark));
+		return stack;
+	}
+
+	/** Takes the level's own items off a player, leaving theirs. */
+	static void takeBack(ServerPlayer player) {
+		player.getInventory().clearOrCountMatchingItems(stack -> {
+			CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+			return data != null && data.copyTag().contains(OF_THE_ROOM);
+		}, false, -1, player.inventoryMenu.getCraftSlots());
 	}
 
 	private static boolean lit(BlockState state) {

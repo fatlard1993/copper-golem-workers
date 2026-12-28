@@ -27,7 +27,7 @@ import static justfatlard.copper_golem_workers.puzzle.Match.check;
 /**
  * No one wrong move leaves a level that cannot be won: the player's hands take nothing from the golem or
  * the floor and hurt nothing, the golem cannot be made a statue, nobody is left shut in the pen, and an
- * emerald spent on half a trade is back in the player's hand with the next program given.
+ * emerald spent on half a trade is back in the player's hand with the next program given, beside whatever is their own.
  */
 public final class NothingSpoilsARoom implements FabricClientGameTest {
 	/** Every way found to spoil a room, told together: one does not hide the next. */
@@ -73,6 +73,8 @@ public final class NothingSpoilsARoom implements FabricClientGameTest {
 			leave(session);
 
 			Room shop = Match.play(session, 8);
+			// As in a match that lets people keep what they carry.
+			ask(session, server -> session.player().getInventory().add(new ItemStack(Items.BREAD, 7)));
 			CopperGolem keeper = ask(session, server -> {
 				CopperGolem golem = shop.golems().getFirst();
 				Programs.assign(golem, Program.parse("on click with emerald\ntake emerald from clicker\nput emerald into nearest chest\nend").program());
@@ -98,6 +100,7 @@ public final class NothingSpoilsARoom implements FabricClientGameTest {
 			ask(session, server -> {
 				unless(session.player().getInventory().contains(stack -> stack.is(Items.EMERALD)), "the emerald spent on half a trade did not come back with the next program");
 				unless(shop.count(3, 2, Items.EMERALD) == 0 && shop.count(9, 2, Items.DIAMOND) == 1, "the shop did not go back to how it started");
+				unless(session.player().getInventory().countItem(Items.BREAD) == 7, "the room going back took what was the player's own");
 				unless(Programs.of(keeper).text().contains("give diamond"), "the golem lost the program it was just given");
 				return null;
 			});
