@@ -21,6 +21,8 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
@@ -137,6 +139,15 @@ public final class Possession {
 		}
 		return false;
 	}
+
+	/** Told when a recording ends, however it ends, with the golem already given what was recorded and the player back as they were. */
+	public interface Ended {
+		void ended(ServerPlayer player, CopperGolem golem);
+	}
+
+	public static final Event<Ended> ENDED = EventFactory.createArrayBacked(Ended.class, all -> (player, golem) -> {
+		for (Ended one : all) one.ended(player, golem);
+	});
 
 	/** Whether {@code golem} is the one {@code player} is being: they see out of it, so it is never drawn to them. */
 	public static boolean isBeing(ServerPlayer player, CopperGolem golem) {
@@ -484,7 +495,10 @@ public final class Possession {
 			}
 		}
 		recover(player);
-		if (live != null) showOrHide(player);
+		if (live != null) {
+			showOrHide(player);
+			ENDED.invoker().ended(player, live.golem);
+		}
 		// After recover, which puts the player back beside the golem, where the screen is used from.
 		if (reopenOn != null) ProgramScreen.recorded(player, reopenOn, reopenWith);
 	}

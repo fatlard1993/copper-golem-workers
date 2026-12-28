@@ -77,6 +77,13 @@ public final class Programs {
 		Rods.show(golem);
 	}
 
+	/** The program it already runs, from the top, homed at {@code home}. */
+	public static void restart(CopperGolem golem, BlockPos home) {
+		Sorting.fromTheTop(golem);
+		Assignment assignment = of(golem);
+		if (assignment != null) assign(golem, assignment.program(), home);
+	}
+
 	public static void clear(CopperGolem golem) {
 		assign(golem, Library.SORT, golem.blockPosition());
 	}

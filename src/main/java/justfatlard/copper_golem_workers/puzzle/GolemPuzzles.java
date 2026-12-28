@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 import justfatlard.copper_golem_workers.Main;
 import justfatlard.copper_golem_workers.Owners;
+import justfatlard.copper_golem_workers.Possession;
 import justfatlard.copper_golem_workers.ProgramScreen;
 import justfatlard.pvp_dimensions.api.ArenaGame;
 import justfatlard.pvp_dimensions.api.GameRun;
@@ -40,11 +41,16 @@ public final class GolemPuzzles implements ArenaGame {
 		int level;
 		boolean solved;
 		int heldFor;
+		@Nullable GameRun run;
 		GameRun.@Nullable Guide foreman;
 		final Map<UUID, Integer> hintsShown = new HashMap<>();
 	}
 
 	private final Map<String, State> states = new HashMap<>();
+
+	public GolemPuzzles() {
+		Possession.ENDED.register(this::shown);
+	}
 
 	@Override
 	public String id() {
@@ -104,6 +110,11 @@ public final class GolemPuzzles implements ArenaGame {
 		State state = state(run);
 		if (state.foreman == null || !state.foreman.here()) state.foreman = foreman(run);
 		if (state.solved) return;
+		// What a player does while showing it is not the golem doing it.
+		if (room(run).golems().stream().anyMatch(Possession::isPossessed)) {
+			state.heldFor = 0;
+			return;
+		}
 		Puzzles.Puzzle puzzle = puzzle(state.level);
 		if (!puzzle.solved().holds(room(run), run.players())) {
 			state.heldFor = 0;
@@ -115,7 +126,8 @@ public final class GolemPuzzles implements ArenaGame {
 
 	@Override
 	public InteractionResult useBlock(GameRun run, ServerPlayer player, BlockPos pos, InteractionHand hand) {
-		if (!room(run).holds(pos) || ProgramScreen.pointing(player) || !worked(run.level().getBlockState(pos))) return InteractionResult.PASS;
+		// While they are the golem, the click is the golem's, whichever of the two is asked about it first.
+		if (!room(run).holds(pos) || Possession.isPossessing(player) || ProgramScreen.pointing(player) || !worked(run.level().getBlockState(pos))) return InteractionResult.PASS;
 		player.sendOverlayMessage(Component.literal("Your golem has to do that, not you"));
 		return InteractionResult.FAIL;
 	}
@@ -139,6 +151,28 @@ public final class GolemPuzzles implements ArenaGame {
 		states.remove(run.id());
 	}
 
+	/**
+	 * A golem of a room was shown what to do: the room goes back to how the level starts, for the golem to
+	 * do the job itself.
+	 */
+	private void shown(ServerPlayer player, CopperGolem golem) {
+		if (!golem.entityTags().contains(Room.TAG)) return;
+		for (State state : states.values()) {
+			GameRun run = state.run;
+			if (run == null || state.solved || run.level() != golem.level() || !room(run).golems().contains(golem)) continue;
+			state.heldFor = 0;
+			Room room = room(run).keepingGolems();
+			room.clear();
+			puzzle(state.level).build().build(room, null);
+			Puzzles.Outfit outfit = puzzle(state.level).outfit();
+			if (outfit != null) for (ServerPlayer one : run.players()) outfit.hand(one);
+			for (ServerPlayer one : run.players()) {
+				one.sendSystemMessage(Component.literal("The room is back as it was. Now it's the golem's turn."));
+			}
+			return;
+		}
+	}
+
 	// --- Levels ---
 
 	private static Puzzles.Puzzle puzzle(int level) {
@@ -151,17 +185,23 @@ public final class GolemPuzzles implements ArenaGame {
 
 	/** The run's state, read back from its saved data the first time it is asked for after a restart. */
 	private State state(GameRun run) {
-		return states.computeIfAbsent(run.id(), id -> {
+		State known = states.computeIfAbsent(run.id(), id -> {
 			State state = new State();
 			state.level = Math.max(1, run.data().getIntOr(LEVEL, Math.max(1, run.firstLevel())));
 			state.solved = run.data().getBooleanOr(SOLVED, false);
 			return state;
 		});
+		known.run = run;
+		return known;
 	}
 
 	/** The room swept and built for this level, everyone inside handed what it needs and told what it wants. */
 	private void start(GameRun run, int level, boolean talk) {
 		State state = state(run);
+		// With no run to its name, a recording ending here puts no room back: this builds a new one.
+		state.run = null;
+		for (ServerPlayer player : run.players()) Possession.endFor(player);
+		state.run = run;
 		state.level = level;
 		state.solved = false;
 		state.heldFor = 0;

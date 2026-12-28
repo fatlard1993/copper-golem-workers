@@ -1,5 +1,7 @@
 package justfatlard.copper_golem_workers.puzzle;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import justfatlard.copper_golem_workers.Owners;
@@ -14,6 +16,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -31,7 +34,7 @@ import org.jspecify.annotations.Nullable;
  * copper grate, with a gallery along its south side where the player and the foreman stand. Every
  * spot is measured from its north-west corner at floor height.
  */
-record Room(ServerLevel level, BlockPos origin) {
+record Room(ServerLevel level, BlockPos origin, List<CopperGolem> keeping) {
 	static final int WIDTH = 13;
 	static final int DEPTH = 9;
 	/** Golems and the puzzle's own creatures carry this, and nothing else in an arena does. */
@@ -41,7 +44,12 @@ record Room(ServerLevel level, BlockPos origin) {
 
 	/** The room of an arena whose middle is {@code center}, standing on the ground there. */
 	static Room around(ServerLevel level, BlockPos center) {
-		return new Room(level, center.offset(-WIDTH / 2, 0, -DEPTH / 2));
+		return new Room(level, center.offset(-WIDTH / 2, 0, -DEPTH / 2), List.of());
+	}
+
+	/** The same room, to be built again round the golems already in it: each goes back to where the level puts it, still running its program. */
+	Room keepingGolems() {
+		return new Room(level, origin, new ArrayList<>(golems()));
 	}
 
 	BlockPos at(int east, int up, int south) {
@@ -62,7 +70,7 @@ record Room(ServerLevel level, BlockPos origin) {
 	/** Swept bare: every block, golem, creature and dropped item of the last level gone, the floor and walls put back. */
 	void clear() {
 		for (Entity entity : level.getEntitiesOfClass(Entity.class, box().inflate(2),
-				entity -> entity.entityTags().contains(TAG) || entity instanceof ItemEntity)) {
+				entity -> (entity.entityTags().contains(TAG) || entity instanceof ItemEntity) && !keeping.contains(entity))) {
 			entity.discard();
 		}
 		for (int east = -1; east <= WIDTH; east++) {
@@ -114,6 +122,7 @@ record Room(ServerLevel level, BlockPos origin) {
 
 	/** A golem of the level, waxed so it never weathers into a statue mid-puzzle, at the owner's service where there is one. */
 	CopperGolem golem(int east, int south, @Nullable UUID owner) {
+		if (!keeping.isEmpty()) return putBack(at(east, 0, south));
 		CopperGolem golem = EntityTypes.COPPER_GOLEM.create(level, EntitySpawnReason.MOB_SUMMONED);
 		if (golem == null) throw new IllegalStateException("no copper golem could be made");
 		golem.snapTo(Vec3.atBottomCenterOf(at(east, 0, south)), 180F, 0F);
@@ -123,6 +132,16 @@ record Room(ServerLevel level, BlockPos origin) {
 		if (owner != null) golem.setAttached(Owners.OWNER, owner);
 		level.addFreshEntity(golem);
 		Programs.assign(golem, IDLE);
+		return golem;
+	}
+
+	/** The nearest kept golem set down at a spot of the level's, empty handed, its program from the top. */
+	private CopperGolem putBack(BlockPos spot) {
+		CopperGolem golem = keeping.stream().min(Comparator.comparingDouble(one -> one.distanceToSqr(Vec3.atBottomCenterOf(spot)))).orElseThrow();
+		keeping.remove(golem);
+		golem.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+		golem.snapTo(Vec3.atBottomCenterOf(spot), 180F, 0F);
+		Programs.restart(golem, spot);
 		return golem;
 	}
 

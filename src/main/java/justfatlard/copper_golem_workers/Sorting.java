@@ -232,6 +232,12 @@ public final class Sorting extends TransportItemsBetweenContainers {
 		}
 	}
 
+	/** Drops whatever the golem's program was in the middle of: it starts again from its top. */
+	static void fromTheTop(CopperGolem golem) {
+		Sorting sorting = RUNNING.get(golem);
+		if (sorting != null) sorting.dropRunner(golem);
+	}
+
 	/** Its program was taken away: a voyage it was on ends, and it hears no more horns. */
 	private void dropRunner(CopperGolem golem) {
 		if (this.runner == null) return;
