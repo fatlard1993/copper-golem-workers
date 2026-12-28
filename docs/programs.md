@@ -23,7 +23,7 @@ Save a program and every golem of yours running it takes the change.
 
 ![The program screen open on a program called Cobble mover, in the blocks view: chips for Sort and three programs across the top, then rows for when powered, take cobblestone from the nearest copper chest, put cobblestone into a chest, and wait 20 ticks, over the verb buttons](../screenshots/copper-golem-workers-screen.jpg)
 
-A line that does not make sense is marked red, and the first problem is said underneath. **Save** keeps it once every line is right; **Run this** saves it if need be and gives it to the golem. **Copy**, **Delete** and the colour button do what they say; **Share** is below. The screen needs Pandorical on the player's side.
+A line that does not make sense is marked red, and the first problem is said underneath. When a run went wrong, the same line says which step stopped it and why. **Save** keeps it once every line is right; **Run this** saves it if need be and gives it to the golem. **Copy**, **Delete** and the colour button do what they say; **Share** is below. The screen needs Pandorical on the player's side.
 
 Without it, `/golem program set <steps>`, looking at your golem, with `;` between steps, gives the golem a new program, kept among yours if there is room. `/golem program` shows what it runs, and `/golem program clear` sets it sorting again. A recording is kept as a new program too. `/golem programs` lists yours, `/golem program use <name>` gives one (Sort included) to the golem you look at, and `/golem program delete <name>` deletes one.
 
@@ -81,6 +81,9 @@ sort
 | `sort` | Files what it holds, as a sorting golem would |
 | `statue` | Turns into a statue where it stands, program and all: see [Statues](#statues) |
 | `sail to <berth>` | With [Big Boats](https://github.com/fatlard1993/big-boats): takes the helm of the ship it is on, or the nearest docked one, and sails her to a berth by its name, the player who clicked aboard. It works with its owner's rights to the ship. The fare goes back to the player if she does not get there: see [ferries](https://github.com/fatlard1993/big-boats/blob/main/docs/ferries.md) |
+| `take <item> from clicker` | Inside an `on click`: takes what the player who clicked holds, all of it, or `take 1 emerald from clicker` for that many |
+| `give <item> to clicker` | Inside an `on click`: hands what it holds to the player who clicked |
+| `trade <item> for [count] <item>` | Inside an `on click`: sells what it holds to the player who clicked for a price: see [Clicks and questions](#clicks-and-questions) |
 | `on click` ... `end` | Lines that run when a player right-clicks it: see [Clicks and questions](#clicks-and-questions) |
 | `on horn` ... `end` | Lines that run when a player blows a goat horn it can hear: see [Goat horns](#goat-horns) |
 | `ask <words>` ... `end` | Asks the player who clicked, with a button for each `choice` |

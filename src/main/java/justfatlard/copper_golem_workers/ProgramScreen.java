@@ -432,6 +432,7 @@ public final class ProgramScreen {
 		y += 2;
 
 		over.add(text("problems", PAD, y, problems(current), BAD).prop(ComponentType.PROP_WRAP_WIDTH, String.valueOf(INNER)).prop(ComponentType.PROP_MAX_LINES, "1"));
+		over.add(text("said", PAD, y, said(editing, current, golem), FAINT).prop(ComponentType.PROP_WRAP_WIDTH, String.valueOf(INNER)).prop(ComponentType.PROP_MAX_LINES, "1"));
 		y += 12;
 
 		boolean runs = current.id.equals(running) && !current.changed();
@@ -441,7 +442,6 @@ public final class ProgramScreen {
 			.prop(ComponentType.PROP_ENABLED, String.valueOf(!runs)).prop(ComponentType.PROP_ACCENT, hex(current.colour)));
 		over.add(button("record", PAD + 108, y, 50, BUTTON, "Record", "Become the golem and show it what to do: what you do is a new program. What is not saved here is lost"));
 		over.add(button("statue", PAD + 162, y, 50, BUTTON, "Statue", "Turn it into a statue to carry, with the program it runs and what it holds. Placed, it wakes and runs it from there"));
-		over.add(text("said", PAD + 164, y + 5, said(editing, current), FAINT));
 		over.add(button("close", WIDTH - PAD - 50, y, 50, BUTTON, "Close", "Close; what is not saved is lost"));
 		y += BUTTON + PAD;
 
@@ -461,14 +461,18 @@ public final class ProgramScreen {
 	}
 
 	/** Every verb a step can start with here: sail only where a mod sails ships. A Pandorical without the verb has no {@code sailing()} either, and is not asked. */
-	private static List<String> offered() {
-		if (!Draft.VERBS.contains("sail") || PandoricalApi.sailing().available()) return Draft.VERBS;
-		return Draft.VERBS.stream().filter(verb -> !verb.equals("sail")).toList();
+	static List<String> offered() {
+		List<String> verbs = new ArrayList<>(Draft.VERBS);
+		// Pandorical's own list leaves giving out.
+		if (!verbs.contains("give")) verbs.add(verbs.indexOf("put") + 1, "give");
+		if (verbs.contains("sail") && !PandoricalApi.sailing().available()) verbs.remove("sail");
+		return verbs;
 	}
 
 	private static String hint(String verb) {
 		return switch (verb) {
 			case "when", "while" -> "Say when it runs: " + verb + " a block is powered";
+			case "give" -> "Inside an on click: hand what it holds to the player who clicked. A take from clicker is the other way round";
 			case "use on" -> "Use what it holds on the nearest creature of a kind: shears on a sheep, a bucket on a cow";
 			case "pick up" -> "Walk to items lying in reach, or around a place if one is given, and pick them up, as many as its hand holds";
 			case "place on" -> "Place what it holds on top of a block, where there is room: a sapling on grass";
@@ -495,7 +499,7 @@ public final class ProgramScreen {
 		Draft draft = current.draft;
 		int size = draft.lines().size();
 		int at = current.cursor < 0 || current.cursor > size ? size : current.cursor;
-		String line = verb.equals("line") ? "" : Draft.fresh(verb, here);
+		String line = verb.equals("line") ? "" : verb.equals("give") ? "give any to clicker" : Draft.fresh(verb, here);
 		if (line.startsWith("when ") || line.startsWith("while ")) {
 			draft.insert(0, line);
 			if (current.cursor >= 0 && draft.lines().size() > size) current.cursor++;
@@ -538,6 +542,11 @@ public final class ProgramScreen {
 					parts.add(input("f:" + i + ":0", x, y + 2, 74, fields.get(0), !readOnly));
 					parts.add(text("join:" + i, x + 78, y + 7, shape.joins().get(0), INK));
 					parts.add(input("f:" + i + ":1", x + 104, y + 2, room - 104 - (readOnly ? 0 : POINT), fields.get(1), !readOnly));
+				}
+				case "give", "trade" -> {
+					parts.add(input("f:" + i + ":0", x, y + 2, 74, fields.get(0), !readOnly));
+					parts.add(text("join:" + i, x + 78, y + 7, shape.joins().get(0), INK));
+					parts.add(input("f:" + i + ":1", x + 104, y + 2, room - 104, fields.get(1), !readOnly));
 				}
 				case "walk", "look", "sail", "throw", "when", "while", "use on" -> {
 					parts.add(text("join:" + i, x, y + 7, shape.joins().get(0), INK));
@@ -598,9 +607,13 @@ public final class ProgramScreen {
 		return problems.getFirst() + (problems.size() > 1 ? " (and " + (problems.size() - 1) + " more)" : "");
 	}
 
-	private static String said(Editing editing, Working current) {
+	/** On the problem's own line, so only while there is no problem to say. */
+	private static String said(Editing editing, Working current, @Nullable CopperGolem golem) {
+		if (!problems(current).isEmpty()) return "";
 		if (editing.said != null) return editing.said;
-		return current.changed() && !current.fixed() ? "Not saved" : "";
+		if (current.changed() && !current.fixed()) return "Not saved";
+		String failure = golem == null || !current.id.equals(Programs.idOf(golem)) ? null : Programs.lastFailure(golem);
+		return failure == null ? "" : "Went wrong: " + failure;
 	}
 
 	private static void pressed(ServerPlayer player, Map<String, String> data) {
@@ -622,10 +635,12 @@ public final class ProgramScreen {
 			case "rows" -> editing.scroll = number(data.get(ComponentType.PROP_SCROLL_OFFSET), editing.scroll);
 			case "line" -> {
 				if (!editable) return;
+				int before = current.draft.lines().size();
 				current.draft.set(number(parts[1], -1), data.getOrDefault("text", ""));
 				// A line typed whole may open or end a block, and the cursor would no longer be inside one.
 				current.cursor = -1;
-				typed(player, editing, current);
+				if (current.draft.lines().size() == before) typed(player, editing, current);
+				else show(player);
 			}
 			case "f" -> {
 				if (!editable) return;
@@ -846,7 +861,7 @@ public final class ProgramScreen {
 			updates.add(new ComponentUpdate("mark:" + i, Map.of(ComponentType.PROP_BACKGROUND, colour, ComponentType.PROP_BORDER_COLOR, colour)));
 		}
 		updates.add(new ComponentUpdate("problems", Map.of(ComponentType.PROP_TEXT, problems(current))));
-		updates.add(new ComponentUpdate("said", Map.of(ComponentType.PROP_TEXT, said(editing, current))));
+		updates.add(new ComponentUpdate("said", Map.of(ComponentType.PROP_TEXT, said(editing, current, golem(player, editing)))));
 		PandoricalApi.screens().update(player, editing.screenId, updates);
 	}
 
