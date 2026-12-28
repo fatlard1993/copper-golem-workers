@@ -61,6 +61,7 @@ public final class GolemPuzzles implements ArenaGame {
 		final Set<UUID> asked = new HashSet<>();
 	}
 
+	private static final Identifier FIRST = Main.id("puzzle_golems_first");
 	private static final Identifier LAST = Main.id("puzzle_golems");
 
 	/** How many ticks a line that answers something stays above the hotbar before the job is back there. */
@@ -75,6 +76,15 @@ public final class GolemPuzzles implements ArenaGame {
 	public GolemPuzzles() {
 		Possession.ENDED.register(this::shown);
 		Hands.golemsOnly = GolemPuzzles::isGolems;
+		// Before the one that would only claim it: in here the first click opens it as well.
+		UseEntityCallback.EVENT.addPhaseOrdering(FIRST, Event.DEFAULT_PHASE);
+		UseEntityCallback.EVENT.register(FIRST, (player, level, hand, entity, hit) -> {
+			if (player instanceof ServerPlayer server && player.isShiftKeyDown() && entity instanceof CopperGolem golem
+					&& golem.entityTags().contains(Room.TAG) && Owners.of(golem) == null && ProgramScreen.canShow(server)) {
+				golem.setAttached(Owners.OWNER, server.getUUID());
+			}
+			return InteractionResult.PASS;
+		});
 		// After every other listener, so a click a program answers is still the program's.
 		UseEntityCallback.EVENT.addPhaseOrdering(Event.DEFAULT_PHASE, LAST);
 		UseEntityCallback.EVENT.register(LAST, (player, level, hand, entity, hit) -> {
@@ -149,6 +159,8 @@ public final class GolemPuzzles implements ArenaGame {
 		if (state != null) state.hintsShown.remove(player.getUUID());
 		said.remove(player.getUUID());
 		Puzzles.takeBack(player);
+		// For whoever stays to take on: a room is no use with a golem nobody in it may program.
+		for (CopperGolem golem : room(run).golems()) if (player.getUUID().equals(Owners.of(golem))) golem.removeAttached(Owners.OWNER);
 	}
 
 	@Override

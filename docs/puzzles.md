@@ -23,4 +23,4 @@ Give the golem its program the usual way: sneak and right-click it, or `/golem p
 
 Giving a golem a different program puts the room back as it was, whatever the last one did to it, so trying things costs nothing. **Start over** does the same with a fresh golem.
 
-An admin can make a preset of it, under **From other mods** among the kinds of match, to play it together: the golems are whoever's who claims them first, and solving the last level wins it.
+An admin can make a preset of it, under **From other mods** among the kinds of match, to play it together: the golems are whoever's who clicks them first, until they leave, and solving the last level wins it.
