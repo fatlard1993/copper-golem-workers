@@ -47,21 +47,22 @@ final class Puzzles {
 	/**
 	 * One level.
 	 *
-	 * @param task    what the foreman asks for, on arriving
+	 * @param job     the task in a few words, kept in view
+	 * @param task    what the foreman asks for, when clicked
 	 * @param hints   asked for one at a time: the idea, then the words, then a program that does it
 	 * @param answers the programs that solve it, one for each golem it builds, in the order built
 	 * @param hold    seconds the check must hold without a break before it counts
 	 * @param stand   where the player is set down, east and south of the room's corner
 	 * @param outfit  what each player is handed for it, or null for nothing
 	 */
-	record Puzzle(String name, String task, List<String> hints, List<String> answers, int hold, int[] stand, Build build, Check solved,
+	record Puzzle(String name, String job, String task, List<String> hints, List<String> answers, int hold, int[] stand, Build build, Check solved,
 			@Nullable Outfit outfit) {}
 
 	/** The gallery spot most levels set the player down on, in the middle of the south side. */
 	private static final int[] GALLERY = {6, 7};
 
 	static final List<Puzzle> ALL = List.of(
-		new Puzzle("Fetch",
+		new Puzzle("Fetch", "Have the golem move the copper to the chest",
 			"The barrel has sixteen copper ingots in it, and they belong in the chest. You can't move them yourself in here: your golem has to."
 				+ " Sneak and right-click it with an empty hand to give it a program.",
 			List.of(
@@ -77,7 +78,7 @@ final class Puzzles {
 			},
 			(room, players) -> room.count(9, 2, Items.COPPER_INGOT) >= 16, null),
 
-		new Puzzle("Lights on",
+		new Puzzle("Lights on", "Have the golem keep the lamps lit",
 			"The lamps light while the lever is on. A golem flips a lever by using it. Keep the lamps lit for five seconds.",
 			List.of(
 				"use nearest lever flips it. But a program goes round and round: on, off, on, off.",
@@ -93,7 +94,7 @@ final class Puzzles {
 			},
 			(room, players) -> lit(room.level().getBlockState(room.at(5, 0, 2))) && lit(room.level().getBlockState(room.at(7, 0, 2))), null),
 
-		new Puzzle("Two kinds",
+		new Puzzle("Two kinds", "Logs to the chest, cobblestone to the hopper",
 			"The barrel holds logs and cobblestone, all mixed up. Logs go in the chest, cobblestone in the hopper. Your golem has to look at what it carries.",
 			List.of(
 				"take any from nearest barrel takes whatever comes first. Then the golem has to choose where it goes.",
@@ -111,7 +112,7 @@ final class Puzzles {
 			(room, players) -> room.count(2, 4, Items.OAK_LOG) == 8 && room.count(2, 4, Items.BIRCH_LOG) == 4
 				&& room.count(10, 4, Items.COBBLESTONE) == 12 && room.count(2, 4, Items.COBBLESTONE) == 0, null),
 
-		new Puzzle("The pen",
+		new Puzzle("The pen", "Wheat to the pen's chest, gate shut after",
 			"The sheep in the pen are hungry. Get the wheat from the barrel into the chest in their pen, and leave the gate shut with both sheep inside.",
 			List.of(
 				"A golem can't get through a shut gate, so it can't get to the chest behind one. It has to open the gate, go in, and shut it again.",
@@ -136,7 +137,7 @@ final class Puzzles {
 				&& !room.level().getBlockState(room.at(10, 0, 4)).getValue(FenceGateBlock.OPEN)
 				&& room.within(Sheep.class, 9, 0, 12, 3).size() == 2, null),
 
-		new Puzzle("Harvest",
+		new Puzzle("Harvest", "Have the golem put the carrots in the chest",
 			"The carrots are ready to pick. Have your golem pick every one and put the carrots in the chest.",
 			List.of(
 				"break breaks a block, and what drops from it lands in the golem's hand. nearest grown carrots is the nearest carrot plant that is ready.",
@@ -157,7 +158,7 @@ final class Puzzles {
 				return room.count(6, 4, Items.CARROT) >= 7;
 			}, null),
 
-		new Puzzle("Shearing",
+		new Puzzle("Shearing", "All the sheep's wool into the chest",
 			"Three sheep, and one pair of shears in the barrel. Get their wool into the chest.",
 			List.of(
 				"A golem uses what it holds. Holding shears, use on nearest sheep shears one, and the wool falls to the floor.",
@@ -176,7 +177,7 @@ final class Puzzles {
 			(room, players) -> room.within(Sheep.class, 0, 0, Room.WIDTH - 1, Room.DEPTH - 1).stream().allMatch(Sheep::isSheared)
 				&& woolIn(room, 10, 1) >= 3, null),
 
-		new Puzzle("Relay",
+		new Puzzle("Relay", "Pass the iron on to the far barrel",
 			"Two golems, with a fence between them. The iron in the barrel on your side has to reach the barrel on the far side, and the only way through is the chest in the fence.",
 			List.of(
 				"Each golem runs its own program. Give them different ones: one carries to the chest, the other carries on from it.",
@@ -194,7 +195,7 @@ final class Puzzles {
 			},
 			(room, players) -> room.count(10, 4, Items.IRON_INGOT) >= 16, null),
 
-		new Puzzle("The shop",
+		new Puzzle("The shop", "Trade your emerald for the golem's diamond",
 			"You have an emerald, and the barrel has a diamond. Teach your golem to trade: when you right-click it holding the emerald,"
 				+ " it takes it, keeps it in the chest, and hands you the diamond.",
 			List.of(

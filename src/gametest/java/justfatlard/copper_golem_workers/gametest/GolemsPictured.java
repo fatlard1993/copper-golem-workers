@@ -163,7 +163,7 @@ public final class GolemsPictured implements FabricClientGameTest {
 				aim(player, Vec3.atBottomCenterOf(origin.offset(6, 3, 11)), Vec3.atCenterOf(origin.offset(6, 0, 3)));
 				return origin.offset(10, 0, 4);
 			});
-			// The foreman's welcome is open over it, and the test client starts with the HUD hidden.
+			// The test client starts with the HUD hidden.
 			context.setScreen(() -> null);
 			boolean hidden = context.computeOnClient(client -> client.gui.hud.isHidden());
 			if (hidden) context.runOnClient(client -> client.gui.hud.toggle());

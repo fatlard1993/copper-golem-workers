@@ -2,8 +2,10 @@ package justfatlard.copper_golem_workers.puzzle;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import justfatlard.copper_golem_workers.Hands;
 import justfatlard.copper_golem_workers.Main;
@@ -53,6 +55,8 @@ public final class GolemPuzzles implements ArenaGame {
 		final Map<UUID, String> given = new HashMap<>();
 		GameRun.@Nullable Guide foreman;
 		final Map<UUID, Integer> hintsShown = new HashMap<>();
+		/** Who has clicked the foreman, and so knows to. */
+		final Set<UUID> asked = new HashSet<>();
 	}
 
 	private static final Identifier LAST = Main.id("puzzle_golems");
@@ -109,7 +113,7 @@ public final class GolemPuzzles implements ArenaGame {
 
 	@Override
 	public void begin(GameRun run) {
-		start(run, Math.max(1, run.firstLevel()), false);
+		start(run, Math.max(1, run.firstLevel()));
 	}
 
 	@Override
@@ -119,7 +123,7 @@ public final class GolemPuzzles implements ArenaGame {
 			for (CopperGolem golem : room(run).golems()) if (Owners.of(golem) == null) golem.setAttached(Owners.OWNER, player.getUUID());
 		}
 		ready(run, state, player);
-		talk(run, state, player);
+		player.sendOverlayMessage(Component.literal(hint(run, player)));
 	}
 
 	@Override
@@ -177,6 +181,13 @@ public final class GolemPuzzles implements ArenaGame {
 	public @Nullable String status(GameRun run, ServerPlayer player) {
 		State state = state(run);
 		return (state.solved ? "Solved: " : "Level " + state.level + " of " + levels() + ": ") + puzzle(state.level).name();
+	}
+
+	/** A line kept under {@link #status}, by a PvP Dimensions that has one; not an override, for the ones that do not. */
+	public String hint(GameRun run, ServerPlayer player) {
+		State state = state(run);
+		if (state.solved) return state.level >= levels() ? "Solved! That was the last room" : "Solved! See Pell for the next room";
+		return puzzle(state.level).job() + (state.asked.contains(player.getUUID()) ? "" : ". Pell can help");
 	}
 
 	@Override
@@ -252,8 +263,8 @@ public final class GolemPuzzles implements ArenaGame {
 		return known;
 	}
 
-	/** The room swept and built for this level, everyone inside handed what it needs and told what it wants. */
-	private void start(GameRun run, int level, boolean talk) {
+	/** The room swept and built for this level, everyone inside handed what it needs and told the job in a line. */
+	private void start(GameRun run, int level) {
 		State state = state(run);
 		// With no run to its name, a recording ending here puts no room back: this builds a new one.
 		state.run = null;
@@ -273,7 +284,7 @@ public final class GolemPuzzles implements ArenaGame {
 		else state.foreman.moveTo(room.at(1, 0, 7), 180F);
 		for (ServerPlayer player : players) {
 			ready(run, state, player);
-			if (talk) talk(run, state, player);
+			player.sendOverlayMessage(Component.literal(hint(run, player)));
 		}
 	}
 
@@ -301,7 +312,7 @@ public final class GolemPuzzles implements ArenaGame {
 		for (ServerPlayer player : run.players()) {
 			run.solve(player, state.level);
 			player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1F, 1F);
-			talk(run, state, player);
+			player.sendOverlayMessage(Component.literal(hint(run, player)));
 		}
 		if (!run.alone() && state.level >= levels()) run.winTogether("every room's job done by a golem");
 	}
@@ -309,10 +320,13 @@ public final class GolemPuzzles implements ArenaGame {
 	// --- The foreman ---
 
 	private GameRun.Guide foreman(GameRun run) {
-		return run.guide(FOREMAN, "minecraft:villager", room(run).at(1, 0, 7), 180F, player -> talk(run, state(run), player));
+		return run.guide(FOREMAN, "minecraft:villager", room(run).at(1, 0, 7), 180F, player -> {
+			state(run).asked.add(player.getUUID());
+			talk(run, state(run), player);
+		});
 	}
 
-	/** What the foreman says when clicked or arrived at: the job, or well done. */
+	/** What the foreman says when clicked, and only then: the job, or well done. */
 	private void talk(GameRun run, State state, ServerPlayer player) {
 		GameRun.Guide foreman = state.foreman;
 		if (foreman == null || !foreman.here()) return;
@@ -325,7 +339,7 @@ public final class GolemPuzzles implements ArenaGame {
 			foreman.say(player, text, choices, (who, choice) -> {
 				String picked = choices.get(choice);
 				switch (picked) {
-					case "Next level" -> start(run, state.level + 1, true);
+					case "Next level" -> start(run, state.level + 1);
 					case "Levels" -> levels(run, who);
 					case "Leave" -> leave(who);
 					default -> { }
@@ -343,10 +357,7 @@ public final class GolemPuzzles implements ArenaGame {
 		foreman.say(player, text, choices, (who, choice) -> {
 			switch (choice) {
 				case 0 -> hint(run, state, who);
-				case 1 -> {
-					start(run, state.level, false);
-					talk(run, state, who);
-				}
+				case 1 -> start(run, state.level);
 				case 2 -> levels(run, who);
 				case 3 -> leave(who);
 				default -> { }
@@ -376,7 +387,7 @@ public final class GolemPuzzles implements ArenaGame {
 		List<String> choices = new ArrayList<>();
 		for (int level = 1; level <= open; level++) choices.add(levelName(level));
 		foreman.say(player, "Which room? You've solved " + run.solved(player) + " of " + levels() + ".", choices,
-			(who, choice) -> start(run, choice + 1, true));
+			(who, choice) -> start(run, choice + 1));
 	}
 
 	private static void leave(ServerPlayer player) {
