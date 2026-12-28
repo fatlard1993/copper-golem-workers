@@ -24,3 +24,6 @@ bin/
 # Fabric
 run/
 logs/
+
+# Python
+__pycache__/

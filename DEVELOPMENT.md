@@ -123,6 +123,6 @@ jars. With stackz there, the whole-stack test moves 200 at once.
 python3 generate_icon.py
 ```
 
-draws `icon.png` from the vanilla copper golem texture in Loom's cached
-Minecraft jar (the face, its eyes, nose and rod) and this mod's light blue
-rod texture for the knob. Same input, same bytes.
+draws `icon.png` with `icon_scene.py`: the vanilla copper golem, from Loom's
+cached Minecraft jar, wearing this mod's light blue rod, beside a program.
+Same input, same bytes.
