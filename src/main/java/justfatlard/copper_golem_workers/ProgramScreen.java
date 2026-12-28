@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -121,6 +122,8 @@ public final class ProgramScreen {
 		 * anything that moves lines about, which would leave it pointing somewhere else.
 		 */
 		int cursor = -1;
+		/** Lines being typed with a {@code ;} in them, by their place: several steps, but not until the typing is done. */
+		final TreeMap<Integer, String> typing = new TreeMap<>();
 
 		Working(UUID id, Library.@Nullable Saved saved, String name, @Nullable DyeColor colour, String text) {
 			this.id = id;
@@ -128,6 +131,31 @@ public final class ProgramScreen {
 			this.name = name;
 			this.colour = colour;
 			this.draft = new Draft(text);
+		}
+
+		/** What a box says now; false while it is several steps still being typed. A whole program pasted in grows it by more than a letter. */
+		boolean typed(int line, String text) {
+			if (line < 0 || line >= this.draft.lines().size()) return true;
+			String before = this.typing.getOrDefault(line, this.draft.lines().get(line));
+			this.typing.remove(line);
+			if (!text.contains(";")) {
+				this.draft.set(line, text);
+				return true;
+			}
+			this.typing.put(line, text);
+			return text.length() > before.length() + 1;
+		}
+
+		/** Makes the lines typed with a {@code ;} the steps they are. A line that was at this place is at the one returned. */
+		int settle(int line) {
+			int at = line;
+			for (Map.Entry<Integer, String> typed : this.typing.descendingMap().entrySet()) {
+				int size = this.draft.lines().size();
+				this.draft.set(typed.getKey(), typed.getValue());
+				if (typed.getKey() < line) at += this.draft.lines().size() - size;
+			}
+			this.typing.clear();
+			return at;
 		}
 
 		static Working of(Library.Saved saved) {
@@ -640,16 +668,24 @@ public final class ProgramScreen {
 		editing.said = null;
 		if (!parts[0].equals("delete")) editing.confirmingDelete = false;
 		boolean editable = !current.fixed();
+		if (!Set.of("rows", "line", "f", "name").contains(parts[0]) && !current.typing.isEmpty()) {
+			int line = current.settle(number(parts.length > 1 ? parts[1] : "", -1));
+			if (Set.of("up", "down", "remove", "point").contains(parts[0])) parts[1] = String.valueOf(line);
+		}
 		switch (parts[0]) {
 			case "rows" -> editing.scroll = number(data.get(ComponentType.PROP_SCROLL_OFFSET), editing.scroll);
 			case "line" -> {
 				if (!editable) return;
-				int before = current.draft.lines().size();
-				current.draft.set(number(parts[1], -1), data.getOrDefault("text", ""));
+				boolean pasted = data.getOrDefault("text", "").contains(";");
+				if (!current.typed(number(parts[1], -1), data.getOrDefault("text", ""))) return;
 				// A line typed whole may open or end a block, and the cursor would no longer be inside one.
 				current.cursor = -1;
-				if (current.draft.lines().size() == before) typed(player, editing, current);
-				else show(player);
+				if (pasted) {
+					current.settle(-1);
+					show(player);
+				} else {
+					typed(player, editing, current);
+				}
 			}
 			case "f" -> {
 				if (!editable) return;
