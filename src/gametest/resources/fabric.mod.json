@@ -37,7 +37,8 @@
 			"justfatlard.copper_golem_workers.gametest.BabiesDontWork",
 			"justfatlard.copper_golem_workers.puzzle.PuzzlesSolve",
 			"justfatlard.copper_golem_workers.puzzle.PenKeepsSheep",
-			"justfatlard.copper_golem_workers.puzzle.LeavesAMatchMidRecording"
+			"justfatlard.copper_golem_workers.puzzle.LeavesAMatchMidRecording",
+			"justfatlard.copper_golem_workers.puzzle.SeesOutOfTheGolem"
 		]
 	},
 	"depends": {

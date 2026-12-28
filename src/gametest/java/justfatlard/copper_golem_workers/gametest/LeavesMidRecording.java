@@ -107,7 +107,7 @@ public final class LeavesMidRecording implements FabricClientGameTest {
 			List<ItemStack> items = new ArrayList<>();
 			items.add(new ItemStack(Items.DIAMOND, 5));
 			player.setAttached(Possession.STASH, new Possession.Stash(UUID.randomUUID(), s.overworld().dimension(),
-				player.position().add(12, 0, 0), items, 0));
+				player.position().add(12, 0, 0), items, 0, java.util.Optional.empty()));
 			Possession.arrived(player);
 			return player.position();
 		});

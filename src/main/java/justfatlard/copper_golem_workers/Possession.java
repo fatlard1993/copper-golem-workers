@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -53,6 +54,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BasePressurePlateBlock;
 import net.minecraft.world.level.block.ButtonBlock;
@@ -95,14 +97,15 @@ public final class Possession {
 	/** The id of every modifier this puts on a player. */
 	private static final Identifier MODIFIER = Main.id("possessing");
 
-	/** What the player had, and where they stood, kept while they are the golem. */
-	public record Stash(UUID golem, ResourceKey<Level> dimension, Vec3 returnTo, List<ItemStack> items, int selected) {
+	/** What the player had, and where they stood, kept while they are the golem; the game mode only where it was changed. */
+	public record Stash(UUID golem, ResourceKey<Level> dimension, Vec3 returnTo, List<ItemStack> items, int selected, Optional<GameType> mode) {
 		static final Codec<Stash> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			net.minecraft.core.UUIDUtil.CODEC.fieldOf("golem").forGetter(Stash::golem),
 			ResourceKey.codec(Registries.DIMENSION).fieldOf("dimension").forGetter(Stash::dimension),
 			Vec3.CODEC.fieldOf("return_to").forGetter(Stash::returnTo),
 			ItemStack.OPTIONAL_CODEC.listOf().fieldOf("items").forGetter(Stash::items),
-			Codec.INT.fieldOf("selected").forGetter(Stash::selected)
+			Codec.INT.fieldOf("selected").forGetter(Stash::selected),
+			GameType.CODEC.optionalFieldOf("mode").forGetter(Stash::mode)
 		).apply(instance, Stash::new));
 	}
 
@@ -133,6 +136,12 @@ public final class Possession {
 			if (live.golem == golem) return true;
 		}
 		return false;
+	}
+
+	/** Whether {@code golem} is the one {@code player} is being: they see out of it, so it is never drawn to them. */
+	public static boolean isBeing(ServerPlayer player, CopperGolem golem) {
+		Live live = LIVE.get(player.getUUID());
+		return live != null && live.golem == golem;
 	}
 
 	public static boolean isPossessing(Player player) {
@@ -182,7 +191,11 @@ public final class Possession {
 		Inventory inventory = player.getInventory();
 		List<ItemStack> items = new ArrayList<>();
 		for (int slot = 0; slot < inventory.getContainerSize(); slot++) items.add(inventory.getItem(slot).copy());
-		player.setAttached(STASH, new Stash(golem.getUUID(), player.level().dimension(), player.position(), items, inventory.getSelectedSlot()));
+		boolean mayNotBreak = player.gameMode() == GameType.ADVENTURE;
+		player.setAttached(STASH, new Stash(golem.getUUID(), player.level().dimension(), player.position(), items, inventory.getSelectedSlot(),
+			mayNotBreak ? Optional.of(GameType.ADVENTURE) : Optional.empty()));
+		// In adventure mode a client never says it is breaking anything. What may be broken is still the golem's to say.
+		if (mayNotBreak) player.setGameMode(GameType.SURVIVAL);
 		inventory.clearContent();
 		inventory.setItem(inventory.getSelectedSlot(), golem.getMainHandItem().copy());
 		golem.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
@@ -194,9 +207,16 @@ public final class Possession {
 
 		Live live = new Live(golem, player.level().getGameTime() + LENGTH);
 		LIVE.put(player.getUUID(), live);
+		showOrHide(player);
 		player.sendOverlayMessage(Component.translatableWithFallback(
 			"message.copper-golem-workers-justfatlard.possessing", "You are the golem: show it what to do. Hold sneak to finish."));
 		return true;
+	}
+
+	/** Asks afresh which entities the player is sent, for the golem to go from their view or come back to it. */
+	private static void showOrHide(ServerPlayer player) {
+		ServerLevel level = (ServerLevel) player.level();
+		if (level.players().contains(player)) level.getChunkSource().move(player);
 	}
 
 	private static void becomeSmall(ServerPlayer player, CopperGolem golem) {
@@ -464,6 +484,7 @@ public final class Possession {
 			}
 		}
 		recover(player);
+		if (live != null) showOrHide(player);
 		// After recover, which puts the player back beside the golem, where the screen is used from.
 		if (reopenOn != null) ProgramScreen.recorded(player, reopenOn, reopenWith);
 	}
@@ -523,6 +544,7 @@ public final class Possession {
 		if (back != null) {
 			player.teleportTo(back, stash.returnTo().x, stash.returnTo().y, stash.returnTo().z, Set.of(), player.getYRot(), player.getXRot(), true);
 		}
+		stash.mode().ifPresent(player::setGameMode);
 		player.removeAttached(STASH);
 	}
 }

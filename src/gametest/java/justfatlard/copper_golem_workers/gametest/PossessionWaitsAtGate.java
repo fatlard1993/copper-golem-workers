@@ -50,7 +50,7 @@ public final class PossessionWaitsAtGate implements FabricClientGameTest {
 				List<ItemStack> items = new ArrayList<>();
 				for (int slot = 0; slot < 4; slot++) items.add(ItemStack.EMPTY);
 				items.set(3, new ItemStack(Items.DIAMOND, 5));
-				player.setAttached(Possession.STASH, new Possession.Stash(UUID.randomUUID(), level.dimension(), stood, items, 0));
+				player.setAttached(Possession.STASH, new Possession.Stash(UUID.randomUUID(), level.dimension(), stood, items, 0, java.util.Optional.empty()));
 
 				held = player.getUUID();
 				Possession.arrived(player);
