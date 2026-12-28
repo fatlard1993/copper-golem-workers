@@ -123,6 +123,8 @@ public final class Possession {
 		@Nullable BlockPos breaking;
 		float broken;
 		@Nullable BlockPos onPlate;
+		/** Until when something just said to them stays up, before the count goes over it. */
+		long saidUntil;
 
 		Live(CopperGolem golem, long endsAt) {
 			this.golem = golem;
@@ -190,8 +192,8 @@ public final class Possession {
 			player instanceof ServerPlayer server && isPossessing(server) ? startBreaking(server, pos) : InteractionResult.PASS);
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> !isPossessing(player));
 		UseItemCallback.EVENT.register((player, level, hand) -> isPossessing(player) ? InteractionResult.FAIL : InteractionResult.PASS);
-		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> isPossessing(player) ? InteractionResult.FAIL : InteractionResult.PASS);
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> isPossessing(player) ? InteractionResult.FAIL : InteractionResult.PASS);
+		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> onEntity(player));
+		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> onEntity(player));
 	}
 
 	/** Becomes the golem. Its owner only, one at a time, and only from beside it. */
@@ -228,6 +230,21 @@ public final class Possession {
 	private static void showOrHide(ServerPlayer player) {
 		ServerLevel level = (ServerLevel) player.level();
 		if (level.players().contains(player)) level.getChunkSource().move(player);
+	}
+
+	/** Said over the count of steps, long enough to read. */
+	private static void tell(ServerPlayer player, String key, String words) {
+		Live live = LIVE.get(player.getUUID());
+		if (live != null) live.saidUntil = player.level().getGameTime() + 50;
+		player.sendOverlayMessage(Component.translatableWithFallback("message.copper-golem-workers-justfatlard." + key, words));
+	}
+
+	private static InteractionResult onEntity(Player player) {
+		if (!isPossessing(player)) return InteractionResult.PASS;
+		if (player instanceof ServerPlayer server) {
+			tell(server, "cannot_show", "This can't be shown: write it as a step after");
+		}
+		return InteractionResult.FAIL;
 	}
 
 	private static void becomeSmall(ServerPlayer player, CopperGolem golem) {
@@ -291,7 +308,7 @@ public final class Possession {
 				finish(player, true);
 				continue;
 			}
-			if (left % 10 == 0) {
+			if (left % 10 == 0 && level.getGameTime() >= live.saidUntil) {
 				player.sendOverlayMessage(Component.translatableWithFallback(
 					"message.copper-golem-workers-justfatlard.recording", "Recording: %s steps, %ss left. Hold sneak to finish.",
 					live.steps.size(), left / 20));
@@ -351,15 +368,13 @@ public final class Possession {
 			}
 			return InteractionResult.FAIL;
 		}
-		player.sendOverlayMessage(Component.translatableWithFallback(
-			"message.copper-golem-workers-justfatlard.cannot_use", "A golem cannot use that"));
+		tell(player, "cannot_use", "A golem cannot use that");
 		return InteractionResult.FAIL;
 	}
 
 	private static InteractionResult takeOrPut(ServerPlayer player, Live live, ServerLevel level, TransportItemTarget target) {
 		if (!Access.mayOpenContainer(level, live.golem, target.pos(), target.state(), target.blockEntity())) {
-			player.sendOverlayMessage(Component.translatableWithFallback(
-				"message.copper-golem-workers-justfatlard.locked", "Locked against this golem"));
+			tell(player, "locked", "Locked against this golem");
 			return InteractionResult.FAIL;
 		}
 		Container container = target.getBlockEntityContainer(level);
@@ -368,7 +383,10 @@ public final class Possession {
 		int hand = player.getInventory().getSelectedSlot();
 		if (held.isEmpty()) {
 			int slot = Containers.firstSlot(container, stack -> true);
-			if (slot < 0) return InteractionResult.FAIL;
+			if (slot < 0) {
+				tell(player, "empty", "Nothing in it to take");
+				return InteractionResult.FAIL;
+			}
 			ItemStack taken = Containers.takeWhole(container, slot);
 			player.getInventory().setItem(hand, taken);
 			record(player, live, new Step.Take(itemOf(taken), at(target.pos())));
@@ -423,8 +441,7 @@ public final class Possession {
 
 	private static void record(ServerPlayer player, Live live, Step step) {
 		if (live.steps.size() >= Program.MOST_STEPS) {
-			player.sendOverlayMessage(Component.translatableWithFallback(
-				"message.copper-golem-workers-justfatlard.full", "That is as long as a program gets"));
+			tell(player, "full", "That is as long as a program gets");
 			return;
 		}
 		live.steps.add(step);
