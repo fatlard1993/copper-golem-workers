@@ -748,7 +748,8 @@ public final class ProgramScreen {
 				EDITING.remove(player.getUUID());
 				if (!Statues.become((net.minecraft.server.level.ServerLevel) golem.level(), golem)) {
 					open(player, golem);
-					EDITING.get(player.getUUID()).said = "No room here for a statue: not in water, nor in a block";
+					EDITING.get(player.getUUID()).said = golem.entityTags().contains(Statues.STAYS) ? "The room needs this golem: it can't be a statue"
+						: "No room here for a statue: not in water, nor in a block";
 					show(player);
 				}
 			}

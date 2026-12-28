@@ -17,6 +17,8 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -90,6 +92,14 @@ record Room(ServerLevel level, BlockPos origin, List<CopperGolem> keeping) {
 		}
 	}
 
+	/** The animals that live on an arena's ground, come in over the wall: in a golem's way, and its nearest sheep. Nobody's pet. */
+	void strays() {
+		for (Animal animal : level.getEntitiesOfClass(Animal.class, box(), animal -> !animal.entityTags().contains(TAG) && !animal.hasCustomName()
+				&& !animal.isLeashed() && !animal.isVehicle() && !(animal instanceof OwnableEntity pet && pet.getOwnerReference() != null))) {
+			animal.discard();
+		}
+	}
+
 	void set(int east, int up, int south, BlockState state) {
 		level.setBlock(at(east, up, south), state, Block.UPDATE_ALL);
 	}
@@ -128,6 +138,7 @@ record Room(ServerLevel level, BlockPos origin, List<CopperGolem> keeping) {
 		golem.snapTo(Vec3.atBottomCenterOf(at(east, 0, south)), 180F, 0F);
 		golem.setPersistenceRequired();
 		golem.addTag(TAG);
+		golem.addTag(Statues.STAYS);
 		Statues.wax(golem);
 		if (owner != null) golem.setAttached(Owners.OWNER, owner);
 		level.addFreshEntity(golem);

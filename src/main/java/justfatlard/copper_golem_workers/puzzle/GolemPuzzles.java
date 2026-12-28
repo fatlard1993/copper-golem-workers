@@ -5,20 +5,27 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import justfatlard.copper_golem_workers.Hands;
 import justfatlard.copper_golem_workers.Main;
 import justfatlard.copper_golem_workers.Owners;
 import justfatlard.copper_golem_workers.Possession;
 import justfatlard.copper_golem_workers.ProgramScreen;
+import justfatlard.copper_golem_workers.Programs;
 import justfatlard.pvp_dimensions.api.ArenaGame;
 import justfatlard.pvp_dimensions.api.GameRun;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
+import net.minecraft.world.entity.item.ItemEntity;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -42,14 +49,30 @@ public final class GolemPuzzles implements ArenaGame {
 		boolean solved;
 		int heldFor;
 		@Nullable GameRun run;
+		/** The program each golem of the room was last seen with: a different one starts the job afresh. */
+		final Map<UUID, String> given = new HashMap<>();
 		GameRun.@Nullable Guide foreman;
 		final Map<UUID, Integer> hintsShown = new HashMap<>();
 	}
+
+	private static final Identifier LAST = Main.id("puzzle_golems");
 
 	private final Map<String, State> states = new HashMap<>();
 
 	public GolemPuzzles() {
 		Possession.ENDED.register(this::shown);
+		Hands.golemsOnly = GolemPuzzles::isGolems;
+		// After every other listener, so a click a program answers is still the program's.
+		UseEntityCallback.EVENT.addPhaseOrdering(Event.DEFAULT_PHASE, LAST);
+		UseEntityCallback.EVENT.register(LAST, (player, level, hand, entity, hit) -> {
+			if (!(player instanceof ServerPlayer server) || player.isShiftKeyDown() || !(entity instanceof CopperGolem) || !entity.entityTags().contains(Room.TAG)) {
+				return InteractionResult.PASS;
+			}
+			server.sendOverlayMessage(Component.literal("Your golem has to do the job, not you. Sneak and right-click for its programs"));
+			return InteractionResult.FAIL;
+		});
+		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
+			player instanceof ServerPlayer && entity.entityTags().contains(Room.TAG) ? InteractionResult.FAIL : InteractionResult.PASS);
 	}
 
 	@Override
@@ -109,10 +132,19 @@ public final class GolemPuzzles implements ArenaGame {
 	public void tick(GameRun run) {
 		State state = state(run);
 		if (state.foreman == null || !state.foreman.here()) state.foreman = foreman(run);
+		room(run).strays();
 		if (state.solved) return;
 		// What a player does while showing it is not the golem doing it.
 		if (room(run).golems().stream().anyMatch(Possession::isPossessed)) {
 			state.heldFor = 0;
+			return;
+		}
+		for (ServerPlayer player : run.players()) {
+			if (Puzzles.shutIn(room(run), player)) setDown(run, puzzle(state.level), player);
+		}
+		if (givenAnother(run, state)) {
+			putBack(run, state);
+			for (ServerPlayer player : run.players()) player.sendOverlayMessage(Component.literal("A new program: the room is back as it was"));
 			return;
 		}
 		Puzzles.Puzzle puzzle = puzzle(state.level);
@@ -160,17 +192,41 @@ public final class GolemPuzzles implements ArenaGame {
 		for (State state : states.values()) {
 			GameRun run = state.run;
 			if (run == null || state.solved || run.level() != golem.level() || !room(run).golems().contains(golem)) continue;
-			state.heldFor = 0;
-			Room room = room(run).keepingGolems();
-			room.clear();
-			puzzle(state.level).build().build(room, null);
-			Puzzles.Outfit outfit = puzzle(state.level).outfit();
-			if (outfit != null) for (ServerPlayer one : run.players()) outfit.hand(one);
+			putBack(run, state);
 			for (ServerPlayer one : run.players()) {
 				one.sendSystemMessage(Component.literal("The room is back as it was. Now it's the golem's turn."));
 			}
 			return;
 		}
+	}
+
+	/** Whether a golem has a program it had not when last asked; one not seen before is only remembered. */
+	private static boolean givenAnother(GameRun run, State state) {
+		boolean another = false;
+		for (CopperGolem golem : room(run).golems()) {
+			Programs.Assignment assignment = Programs.of(golem);
+			String now = assignment == null ? "" : assignment.text();
+			String before = state.given.put(golem.getUUID(), now);
+			another |= before != null && !before.equals(now);
+		}
+		return another;
+	}
+
+	/** The level's job as it started, its golems kept with their programs: whatever went astray, or was spent, is back. */
+	private static void putBack(GameRun run, State state) {
+		state.heldFor = 0;
+		Room room = room(run).keepingGolems();
+		room.clear();
+		puzzle(state.level).build().build(room, null);
+		givenAnother(run, state);
+		for (ServerPlayer player : run.players()) outfit(state, player);
+	}
+
+	/** Whether what lies in a room is the golem's to pick up, not this player's; a level that hands things out is played with them. */
+	private static boolean isGolems(ServerPlayer player, ItemEntity item) {
+		GameRun run = GameRun.of(player);
+		if (run == null || Room.around(run.level(), run.center()).golems().isEmpty() || !room(run).holds(item.blockPosition())) return false;
+		return puzzle(run.data().getIntOr(LEVEL, 1)).outfit() == null;
 	}
 
 	// --- Levels ---
@@ -215,7 +271,6 @@ public final class GolemPuzzles implements ArenaGame {
 		if (state.foreman == null || !state.foreman.here()) state.foreman = foreman(run);
 		else state.foreman.moveTo(room.at(1, 0, 7), 180F);
 		for (ServerPlayer player : players) {
-			player.getInventory().clearContent();
 			ready(run, state, player);
 			if (talk) talk(run, state, player);
 		}
@@ -223,10 +278,20 @@ public final class GolemPuzzles implements ArenaGame {
 
 	/** Set down in the gallery, with what the level hands out. */
 	private static void ready(GameRun run, State state, ServerPlayer player) {
-		Puzzles.Puzzle puzzle = puzzle(state.level);
+		setDown(run, puzzle(state.level), player);
+		outfit(state, player);
+	}
+
+	/** What the level hands out, and nothing else of the room's. */
+	private static void outfit(State state, ServerPlayer player) {
+		player.getInventory().clearContent();
+		Puzzles.Outfit outfit = puzzle(state.level).outfit();
+		if (outfit != null && !state.solved) outfit.hand(player);
+	}
+
+	private static void setDown(GameRun run, Puzzles.Puzzle puzzle, ServerPlayer player) {
 		BlockPos stand = room(run).at(puzzle.stand()[0], 0, puzzle.stand()[1]);
 		player.teleportTo(run.level(), stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, java.util.Set.of(), 180F, 0F, true);
-		if (puzzle.outfit() != null && !state.solved) puzzle.outfit().hand(player);
 	}
 
 	private void solved(GameRun run, State state) {

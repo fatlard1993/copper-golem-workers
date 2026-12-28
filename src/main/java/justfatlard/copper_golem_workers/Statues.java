@@ -49,6 +49,8 @@ public final class Statues {
 	private Statues() {}
 
 	private static final String KEY = "copper_golem_workers";
+	/** On a golem that is not to be carried off: a puzzle's, which nobody in the room could stand up again. */
+	public static final String STAYS = "copper-golem-workers.stays";
 
 	public static void register() {
 		// The game's statue keeps only its name and pose when broken: the program goes with it too.
@@ -70,6 +72,7 @@ public final class Statues {
 	 * its block is not free to hold one (in water, or in a block).
 	 */
 	public static boolean become(ServerLevel level, CopperGolem golem) {
+		if (golem.entityTags().contains(STAYS)) return false;
 		BlockPos pos = golem.blockPosition();
 		BlockState there = level.getBlockState(pos);
 		if (!there.canBeReplaced() || !there.getFluidState().isEmpty()) return false;

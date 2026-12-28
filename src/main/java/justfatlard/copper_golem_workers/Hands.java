@@ -82,6 +82,9 @@ public final class Hands {
 		return stack;
 	}
 
+	/** Which items lying about are a golem's alone to pick up; none unless a game says. */
+	public static java.util.function.BiPredicate<net.minecraft.server.level.ServerPlayer, net.minecraft.world.entity.item.ItemEntity> golemsOnly = (player, item) -> false;
+
 	public static void toss(ServerLevel level, LivingEntity thrower, ItemStack stack, BlockPos toward) {
 		Reach.toss(level, thrower, stack, toward);
 	}

@@ -213,6 +213,12 @@ final class Puzzles {
 			})
 	);
 
+	/** Whether a player is in the pen with its gate shut, which they may not open: the golem shut it on them. */
+	static boolean shutIn(Room room, ServerPlayer player) {
+		BlockState gate = room.level().getBlockState(room.at(10, 0, 4));
+		return gate.is(Blocks.OAK_FENCE_GATE) && !gate.getValue(FenceGateBlock.OPEN) && room.within(ServerPlayer.class, 9, 0, 12, 3).contains(player);
+	}
+
 	private static boolean lit(BlockState state) {
 		return state.is(Blocks.REDSTONE_LAMP) && state.getValue(RedstoneLampBlock.LIT);
 	}

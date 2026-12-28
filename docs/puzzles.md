@@ -21,6 +21,6 @@ Give the golem its program the usual way: sneak and right-click it with an empty
 | 7. Relay | iron through the chest in a fence to the far barrel | two golems, two programs |
 | 8. The shop | the golem trades its diamond for your emerald | `on click with`, `clicker`, `give` |
 
-A sheep that gets out, or anything else gone wrong, is fixed by **Start over**.
+Giving a golem a different program puts the room back as it was, whatever the last one did to it, so trying things costs nothing. **Start over** does the same with a fresh golem.
 
 An admin can make a preset of it, under **From other mods** among the kinds of match, to play it together: the golems are whoever's who claims them first, and solving the last level wins it.

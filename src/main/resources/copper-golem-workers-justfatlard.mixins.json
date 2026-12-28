@@ -10,6 +10,7 @@
 		"CopperGolemMixin",
 		"CopperGolemStatueBlockEntityMixin",
 		"DoorBlockMixin",
+		"ItemEntityMixin",
 		"PackMixin",
 		"ServerPlayerMixin",
 		"WeatheringCopperGolemStatueBlockMixin"
