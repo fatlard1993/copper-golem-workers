@@ -16,6 +16,7 @@ import justfatlard.copper_golem_workers.Programs;
 import justfatlard.pvp_dimensions.api.ArenaGame;
 import justfatlard.pvp_dimensions.api.GameRun;
 import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.core.BlockPos;
@@ -75,6 +76,11 @@ public final class GolemPuzzles implements ArenaGame {
 
 	public GolemPuzzles() {
 		Possession.ENDED.register(this::shown);
+		// The next world opened numbers its matches from the start again.
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			states.clear();
+			said.clear();
+		});
 		Hands.golemsOnly = GolemPuzzles::isGolems;
 		// Before the one that would only claim it: in here the first click opens it as well.
 		UseEntityCallback.EVENT.addPhaseOrdering(FIRST, Event.DEFAULT_PHASE);

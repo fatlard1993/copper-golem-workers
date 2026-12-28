@@ -46,6 +46,7 @@
 			"justfatlard.copper_golem_workers.puzzle.PellWaitsToBeAsked",
 			"justfatlard.copper_golem_workers.puzzle.HandsAreFree",
 			"justfatlard.copper_golem_workers.puzzle.LinesStayUp",
+			"justfatlard.copper_golem_workers.puzzle.NextWorldStartsFresh",
 			"justfatlard.copper_golem_workers.puzzle.SolvedInAMatch",
 			"justfatlard.copper_golem_workers.puzzle.SharedRoom",
 			"justfatlard.copper_golem_workers.puzzle.LeavesAMatchMidRecording",
