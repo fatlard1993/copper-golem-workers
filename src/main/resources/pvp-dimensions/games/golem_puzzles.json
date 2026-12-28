@@ -8,6 +8,7 @@
     "game": "copper-golem-workers-justfatlard:golem_puzzles",
     "pvp": false,
     "game_mode": "adventure",
+    "entry_kit": [],
     "mobs": "off",
     "life": 0,
     "size": 2,

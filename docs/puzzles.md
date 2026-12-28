@@ -8,7 +8,7 @@ With [PvP Dimensions](https://github.com/fatlard1993/pvp-dimensions) on the serv
 
 **Foreman Pell** stands at the side of the room. The job is told in a line as a level starts; click him, whenever you like, for all of it, and for hints one at a time: the idea, then the words a program uses for it, then a program that does it. He can start the level over, take you to any level you've solved or the one after, and send you on once it's done.
 
-Give the golem its program the usual way: sneak and right-click it with an empty hand, or `/golem program set` looking at it. You can show it with Record too: showing doesn't count, so when you finish the room goes back to how it was, and the level is solved once the golem has done the job. A level's golems are yours. The programs you write are kept among your own, and they come home with you.
+Give the golem its program the usual way: sneak and right-click it, or `/golem program set` looking at it. You can show it with Record too: showing doesn't count, so when you finish the room goes back to how it was, and the level is solved once the golem has done the job. A level's golems are yours. The programs you write are kept among your own, and they come home with you.
 
 | Level | The job | What it teaches |
 |---|---|---|

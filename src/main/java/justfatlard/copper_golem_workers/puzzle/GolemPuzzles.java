@@ -69,9 +69,11 @@ public final class GolemPuzzles implements ArenaGame {
 		// After every other listener, so a click a program answers is still the program's.
 		UseEntityCallback.EVENT.addPhaseOrdering(Event.DEFAULT_PHASE, LAST);
 		UseEntityCallback.EVENT.register(LAST, (player, level, hand, entity, hit) -> {
-			if (!(player instanceof ServerPlayer server) || player.isShiftKeyDown() || !(entity instanceof CopperGolem) || !entity.entityTags().contains(Room.TAG)) {
+			if (!(player instanceof ServerPlayer server) || !(entity instanceof CopperGolem golem) || !entity.entityTags().contains(Room.TAG)) {
 				return InteractionResult.PASS;
 			}
+			// Whatever they hold: a level may have put it there, and nothing in here is for using on a golem.
+			if (player.isShiftKeyDown()) return hand == InteractionHand.MAIN_HAND ? Owners.opened(server, golem) : InteractionResult.FAIL;
 			server.sendOverlayMessage(Component.literal("Your golem has to do the job, not you. Sneak and right-click for its programs"));
 			return InteractionResult.FAIL;
 		});

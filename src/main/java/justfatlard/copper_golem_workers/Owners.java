@@ -82,13 +82,17 @@ public final class Owners {
 			}
 			// Sneaking with an empty hand opens its programs; sneaking with an item uses it the game's way.
 			if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
-			if (!(player instanceof ServerPlayer server)) return InteractionResult.SUCCESS;
-			if (server.getUUID().equals(of(golem)) && ProgramScreen.canShow(server)) {
-				ProgramScreen.open(server, golem);
-				return InteractionResult.SUCCESS_SERVER;
-			}
-			return claim(server, golem);
+			return player instanceof ServerPlayer server ? opened(server, golem) : InteractionResult.SUCCESS;
 		});
+	}
+
+	/** A golem sneaked up to and clicked: its programs for its owner, and a new owner for one nobody owns. */
+	public static InteractionResult opened(ServerPlayer player, CopperGolem golem) {
+		if (player.getUUID().equals(of(golem)) && ProgramScreen.canShow(player)) {
+			ProgramScreen.open(player, golem);
+			return InteractionResult.SUCCESS_SERVER;
+		}
+		return claim(player, golem);
 	}
 
 	private static InteractionResult claim(ServerPlayer player, CopperGolem golem) {
