@@ -26,6 +26,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
@@ -200,6 +201,8 @@ public final class ProgramScreen {
 		boolean shelf;
 		/** The palette's place shows who and where to share the program with. */
 		boolean sharing;
+		/** The palette's place shows the ways to write the block just pointed at. */
+		@Nullable Captured captured;
 		@Nullable String said;
 		@Nullable String screenId;
 
@@ -213,6 +216,9 @@ public final class ProgramScreen {
 
 	/** A place box waiting for its block to be clicked, with the screen's edits set aside until it reopens. */
 	private record Pointing(Editing editing, UUID program, int line, int field, long until) {}
+
+	/** A block pointed at, and every way to write it in the box it was pointed at for. */
+	private record Captured(UUID program, int line, int field, List<Capture.Choice> choices) {}
 
 	private static final Map<UUID, Pointing> POINTING = new ConcurrentHashMap<>();
 
@@ -235,9 +241,9 @@ public final class ProgramScreen {
 			PARKED.clear();
 		});
 		UseBlockCallback.EVENT.register((player, level, hand, hit) ->
-			player instanceof ServerPlayer server && POINTING.containsKey(server.getUUID()) ? pointed(server, hit.getBlockPos()) : InteractionResult.PASS);
+			player instanceof ServerPlayer server && POINTING.containsKey(server.getUUID()) ? pointed(server, hit.getBlockPos(), hit.getDirection()) : InteractionResult.PASS);
 		AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) ->
-			player instanceof ServerPlayer server && POINTING.containsKey(server.getUUID()) ? pointed(server, pos) : InteractionResult.PASS);
+			player instanceof ServerPlayer server && POINTING.containsKey(server.getUUID()) ? pointed(server, pos, direction) : InteractionResult.PASS);
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			for (Map.Entry<UUID, Pointing> entry : POINTING.entrySet()) {
 				ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
@@ -260,6 +266,12 @@ public final class ProgramScreen {
 		return POINTING.containsKey(player.getUUID());
 	}
 
+	/** The lines of the program on this player's screen, as edited. */
+	public static List<String> lines(ServerPlayer player) {
+		Editing editing = EDITING.get(player.getUUID());
+		return editing == null ? List.of() : List.copyOf(selected(player, editing).draft.lines());
+	}
+
 	/** Whether this player's client can show the screen; the command is the way in for the rest. */
 	public static boolean canShow(ServerPlayer player) {
 		return PandoricalApi.isAvailable(player);
@@ -272,13 +284,24 @@ public final class ProgramScreen {
 		show(player);
 	}
 
-	/** The block clicked while pointing: its position goes into the place box, and the screen opens again on it. */
-	private static InteractionResult pointed(ServerPlayer player, BlockPos pos) {
+	/** The block clicked while pointing goes into the place box, and the screen opens again on it with the other ways to write it. */
+	private static InteractionResult pointed(ServerPlayer player, BlockPos clicked, Direction face) {
 		Pointing pointing = POINTING.remove(player.getUUID());
 		if (pointing == null) return InteractionResult.PASS;
 		Working working = pointing.editing().working.get(pointing.program());
-		if (working != null) working.draft.setField(pointing.line(), pointing.field(), pos.getX() + " " + pos.getY() + " " + pos.getZ());
-		reopen(player, pointing, "Pointed at " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
+		Draft.Shape shape = working == null || pointing.line() < 0 || pointing.line() >= working.draft.lines().size() ? null : Draft.shape(working.draft.lines().get(pointing.line()));
+		if (shape == null) {
+			reopen(player, pointing, "That step is gone");
+			return InteractionResult.SUCCESS;
+		}
+		ServerLevel level = (ServerLevel) player.level();
+		BlockPos pos = clicked;
+		CopperGolem golem = level.getEntity(pointing.editing().golem) instanceof CopperGolem there ? there : null;
+		List<Capture.Choice> choices = Capture.of(level, golem, shape.verb(), pos);
+		Capture.Choice first = Capture.first(choices);
+		working.draft.setField(pointing.line(), pointing.field(), first.text());
+		pointing.editing().captured = choices.size() < 2 ? null : new Captured(pointing.program(), pointing.line(), pointing.field(), choices);
+		reopen(player, pointing, first == choices.getFirst() || choices.size() < 2 ? "Took " + first.label() : "Took " + first.label() + ": nearest would not find it from here");
 		return InteractionResult.SUCCESS;
 	}
 
@@ -402,7 +425,8 @@ public final class ProgramScreen {
 		y += BUTTON + 4;
 
 		// The list has what room the window leaves it: under it stand the verbs or whatever is in their place, the problem line and the bottom buttons.
-		int choosing = editing.sharing ? rowsOfSix(Math.min(MOST_CHOICES, player.level().getServer().getPlayerList().getPlayers().size() + 2))
+		Captured captured = editing.captured != null && editing.captured.program().equals(current.id) ? editing.captured : null;
+		int choosing = captured != null ? (captured.choices().size() + 2) / 2 : editing.sharing ? rowsOfSix(Math.min(MOST_CHOICES, player.level().getServer().getPlayerList().getPlayers().size() + 2))
 			: readOnly || editing.view == View.TEXT ? 1 : rowsOfSix(offered().size());
 		int below = 4 + choosing * (BUTTON + 2) + 2 + 12 + BUTTON + PAD;
 		int rows = Math.clamp((PandoricalApi.screens().viewport(player).height() - y - below) / ROW, 1, 8);
@@ -421,7 +445,19 @@ public final class ProgramScreen {
 		int listY = y;
 		y += rows * ROW + 4;
 
-		if (editing.sharing) {
+		if (captured != null) {
+			// Two to a row: an id and the word nearest are too long for six.
+			int w = (INNER - 2) / 2;
+			Draft.Shape shape = Draft.shape(lines.get(captured.line()));
+			String now = shape == null ? "" : shape.fields().get(captured.field());
+			for (int i = 0; i <= captured.choices().size(); i++) {
+				Capture.Choice choice = i < captured.choices().size() ? captured.choices().get(i) : null;
+				ComponentBuilder button = button(choice == null ? "chosen" : "as:" + i, PAD + (i % 2) * (w + 2), y + (i / 2) * (BUTTON + 2), w, BUTTON,
+					choice == null ? "Done" : choice.label(), choice == null ? "Back to the steps" : choice.tip());
+				over.add(choice != null && choice.text().equals(now) ? button.prop(ComponentType.PROP_STYLE, "pressed") : button);
+			}
+			y += choosing * (BUTTON + 2);
+		} else if (editing.sharing) {
 			// Rows of six, as the verbs: copy as text, the server, everyone else on, and back.
 			int perRow2 = 6;
 			int w = (INNER - 2 * (perRow2 - 1)) / perRow2;
@@ -609,7 +645,7 @@ public final class ProgramScreen {
 			int place = Draft.placeField(shape.verb());
 			if (place >= 0 && !readOnly) {
 				parts.add(button("point:" + i + ":" + place, x + room - POINT + 1, y + 2, POINT - 1, BUTTON, "◎",
-					"Point at the block: the screen closes, and the next block you click is where this step works. Sneak to keep it as it is"));
+					"Point at the block: the screen closes, and you right-click the block this step means. Then choose how to write it, the nearest of its kind or that exact spot. Sneak to keep it as it is"));
 			}
 		}
 		if (!readOnly) controls(parts, i, y);
@@ -667,6 +703,8 @@ public final class ProgramScreen {
 		String[] parts = id.split(":");
 		editing.said = null;
 		if (!parts[0].equals("delete")) editing.confirmingDelete = false;
+		Captured captured = editing.captured;
+		if (!Set.of("rows", "f", "name", "as").contains(parts[0])) editing.captured = null;
 		boolean editable = !current.fixed();
 		if (!Set.of("rows", "line", "f", "name").contains(parts[0]) && !current.typing.isEmpty()) {
 			int line = current.settle(number(parts.length > 1 ? parts[1] : "", -1));
@@ -864,6 +902,15 @@ public final class ProgramScreen {
 					player.level().getGameTime() + POINT_TICKS));
 				player.sendOverlayMessage(Component.literal("Right-click the block for this step. Sneak to keep it as it is."));
 			}
+			case "as" -> {
+				int at = number(parts[1], -1);
+				if (!editable || captured == null || !captured.program().equals(current.id) || at < 0 || at >= captured.choices().size()) return;
+				Capture.Choice choice = captured.choices().get(at);
+				current.draft.setField(captured.line(), captured.field(), choice.text());
+				editing.said = choice.finds() ? "Took " + choice.label() : "From here that is not the one you clicked";
+				show(player);
+			}
+			case "chosen" -> show(player);
 			case "close" -> {
 				PandoricalApi.screens().close(player, editing.screenId);
 				EDITING.remove(player.getUUID());
