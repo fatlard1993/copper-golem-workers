@@ -15,6 +15,7 @@
 			"justfatlard.copper_golem_workers.gametest.LeavesAlone",
 			"justfatlard.copper_golem_workers.gametest.OthersLists",
 			"justfatlard.copper_golem_workers.gametest.KeepsIceBoxes",
+			"justfatlard.copper_golem_workers.gametest.LockedIceBoxes",
 			"justfatlard.copper_golem_workers.gametest.OwnersLocks",
 			"justfatlard.copper_golem_workers.gametest.ProgramsRun",
 			"justfatlard.copper_golem_workers.gametest.PossessionRecords",
