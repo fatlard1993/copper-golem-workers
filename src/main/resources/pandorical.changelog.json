@@ -4,6 +4,17 @@
 		"Copper golems sort properly, remembering which chest holds what. Become one for a minute and show it a job, and it does that job instead: a tree farm, a sheep shearer, a shopkeeper, a guard."
 	],
 	"versions": {
+		"1.5.0": [
+			"Tell sorting golems to leave a chest or an area alone: open a golem's program screen, choose Sort, and point at it. Every golem heeds the list.",
+			"Sorting golems pick up what has lain on the floor for ten seconds. With Lets Cook they put food in ice boxes first, and keep the boxes in ice.",
+			"Showing a golem a puzzle no longer solves it: the room goes back afterwards, and the golem has to do it.",
+			"A golem puzzle can always be won. Each new program starts the room fresh, nothing in it can be lost by hand, and starting over never takes your own things.",
+			"Puzzles open nothing over the room. A line says the job, and Foreman Pell gives his full help when clicked.",
+			"Pointing at a block for a golem's step takes the nearest of its kind, with the exact spot and the other ways to write it to pick from.",
+			"While you record a golem it is out of your view and your clicks.",
+			"The program screen fits your window, says why a golem stopped, and has a button for give and a box for a trade's price.",
+			"Playing a puzzle together, your first click on a golem opens its programs, and a golem whose player leaves is free for whoever stays."
+		],
 		"1.4.4": [
 			"Leaving or joining a match while recording a golem no longer loses your things."
 		],
