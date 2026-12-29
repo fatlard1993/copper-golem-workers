@@ -8,6 +8,21 @@ The copper golem's sorting is a good idea done blind. It carries an item to the 
 - **No jams.** An item with nowhere at all to go goes back to the copper chest and is left there for a while, so the rest still gets sorted.
 - **Every chest in reach**, not only the ten nearest: any within 32 blocks out and 8 up or down, including the third row of a wall of chests.
 
+## Leave alone
+
+Some chests are not for sorting: a shop's stock, a trap, your own mess. Sneak and right-click your golem with an empty hand to open its programs, and choose Sort. Under its steps is what is left alone, and two buttons to add to it:
+
+- **A chest**: the screen closes, and you right-click the chest. Either half of a double chest stands for both.
+- **An area**: you right-click two opposite corners, one at the bottom and one at the top. The area is every block from one to the other, those two with it, up to 128 each way, and its size is shown as you look for the second. Two corners on the floor make an area only as high as the floor, with no chest in it, and the screen says so.
+
+Sneak to cancel. While the list is open, and while you point, what is left alone near you is outlined.
+
+A golem takes nothing from what is left alone, puts nothing in it, fetches no ice from it, and picks nothing up off the floor of an area. This goes for copper chests, chests and ice boxes, and for every sorting golem in that dimension, whoever's it is. A golem on its way there turns round. If it was carrying something, that goes to another home, or back to a copper chest, and with neither the golem holds it until there is somewhere.
+
+The ✕ beside an entry takes it off the list, for whoever added it or an operator.
+
+A program's `sort` step leaves the same things alone. Its `take` and `put` do not: they are you saying so. That includes a copy of Sort, whose first step takes from the nearest copper chest whether it is left alone or not.
+
 ## What is on the floor
 
 With nothing in its hand, a sorting golem picks up what has been left lying about, as far off as it reaches for chests, and puts it where it belongs.

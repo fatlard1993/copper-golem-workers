@@ -53,6 +53,9 @@ import org.jspecify.annotations.Nullable;
  * <p>Food goes to an {@link IceBoxes ice box} before any of those. With its hand empty, before it goes to
  * a copper chest, a golem sees to ice boxes low on ice and then to what lies about on the floor.
  *
+ * <p>What is {@link LeftAlone left alone} it neither takes from, puts in nor picks up: such a container is
+ * never in {@link #scan}, which everything it chooses comes from.
+ *
  * <p>Extends vanilla's behaviour only to stand where it stood: the golem's brain is built with one,
  * and its animations and sounds are the callbacks vanilla hands it, used here unchanged.
  */
@@ -335,7 +338,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 		this.outOfReach.values().removeIf(until -> until <= now);
 		AABB area = new AABB(golem.blockPosition()).inflate(HORIZONTAL_REACH, VERTICAL_REACH, HORIZONTAL_REACH);
 		List<ItemEntity> lying = new ArrayList<>(level.getEntitiesOfClass(ItemEntity.class, area,
-			item -> isLeftLying(item) && !this.outOfReach.containsKey(item)));
+			item -> isLeftLying(level, golem, item) && !this.outOfReach.containsKey(item)));
 		if (lying.isEmpty()) return null;
 		List<Candidate> chests = this.scan(level, golem, Main.SOURCES);
 		lying.removeIf(item -> chests.stream().noneMatch(c -> hasRoomFor(c.blockEntity, item.getItem())));
@@ -351,10 +354,11 @@ public final class Sorting extends TransportItemsBetweenContainers {
 		return null;
 	}
 
-	/** Not one still floating, just dropped, kept for somebody, or put there never to be picked up. */
-	private static boolean isLeftLying(ItemEntity item) {
+	/** Not one still floating, just dropped, kept for somebody, put there never to be picked up, or in an area left alone. */
+	private static boolean isLeftLying(ServerLevel level, CopperGolem golem, ItemEntity item) {
 		return item.isAlive() && item.onGround() && !item.isInWater() && !item.isPassenger() && item.tickCount >= LEFT_LYING
-			&& !item.hasPickUpDelay() && item.getAge() >= 0 && ((ItemEntityAccess) item).copperGolemWorkers$keptFor() == null;
+			&& !item.hasPickUpDelay() && item.getAge() >= 0 && ((ItemEntityAccess) item).copperGolemWorkers$keptFor() == null
+			&& !LeftAlone.covers(level, golem, item.blockPosition());
 	}
 
 	private static boolean hasRoomFor(BlockEntity chest, ItemStack stack) {
@@ -368,7 +372,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 	}
 
 	private void pickUp(ServerLevel level, CopperGolem golem, ItemEntity item, long now) {
-		if (!isLeftLying(item)) {
+		if (!isLeftLying(level, golem, item)) {
 			this.letGo(golem);
 			return;
 		}
@@ -492,9 +496,12 @@ public final class Sorting extends TransportItemsBetweenContainers {
 		ItemStack held = golem.getMainHandItem();
 		if (held.isEmpty()) return this.firstReachable(level, golem, this.sources(level, golem, now), Job.TAKE, now);
 
-		if (this.visits++ < MOST_VISITS) {
+		if (this.visits < MOST_VISITS) {
 			Target put = this.firstReachable(level, golem, this.plan(level, golem, held, now), Job.PUT, now);
-			if (put != null) return put;
+			if (put != null) {
+				this.visits++;
+				return put;
+			}
 		}
 		// Nowhere for it: back where it came from first, or any copper chest with room.
 		List<Candidate> back = new ArrayList<>(this.scan(level, golem, Main.SOURCES));
@@ -601,7 +608,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 			case TAKE, RETURN -> state.is(Main.SOURCES);
 		};
 		if (!wanted) Ledger.forget(golem, target.key());
-		return wanted && Access.mayOpenContainer(level, golem, target.pos(), state, there);
+		return wanted && !LeftAlone.covers(level, golem, target.pos(), state) && Access.mayOpenContainer(level, golem, target.pos(), state, there);
 	}
 
 	private boolean isHomeless(Item item, long now) {
@@ -624,7 +631,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 				BlockPos pos = blockEntity.getBlockPos();
 				BlockState state = blockEntity.getBlockState();
 				if (!state.is(tag) || !(blockEntity instanceof Container) || !area.contains(pos.getX(), pos.getY(), pos.getZ())) continue;
-				if (!Access.mayOpenContainer(level, golem, pos, state, blockEntity)) continue;
+				if (LeftAlone.covers(level, golem, pos, state) || !Access.mayOpenContainer(level, golem, pos, state, blockEntity)) continue;
 				GlobalPos key = new GlobalPos(level.dimension(), keyOf(pos, state));
 				double distance = pos.distToCenterSqr(golem.position());
 				Candidate already = found.get(key);
@@ -634,12 +641,17 @@ public final class Sorting extends TransportItemsBetweenContainers {
 		return List.copyOf(found.values());
 	}
 
-	private static BlockPos keyOf(BlockPos pos, BlockState state) {
+	static BlockPos keyOf(BlockPos pos, BlockState state) {
+		BlockPos other = otherHalf(pos, state);
+		return other.asLong() < pos.asLong() ? other : pos;
+	}
+
+	/** Where a double chest's other half is; {@code pos} itself for anything else. */
+	static BlockPos otherHalf(BlockPos pos, BlockState state) {
 		if (!(state.getBlock() instanceof ChestBlock) || state.getValueOrElse(ChestBlock.TYPE, ChestType.SINGLE) == ChestType.SINGLE) {
 			return pos;
 		}
-		BlockPos other = ChestBlock.getConnectedBlockPos(pos, state);
-		return other.asLong() < pos.asLong() ? other : pos;
+		return ChestBlock.getConnectedBlockPos(pos, state);
 	}
 
 	/** Drops whatever it was walking to or had open, for the runner when a run fails. */

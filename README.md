@@ -14,6 +14,7 @@ The copper golem's sorting is a good idea done blind. It opens a chest before it
 - **No jams.** An item with nowhere at all to go goes back to the copper chest, so the rest still gets sorted.
 - **It tidies up**: what is left lying on the floor is put away too.
 - **It keeps ice boxes**, with [Lets Cook](https://github.com/fatlard1993/lets-cook) installed: food goes in them first, and they never want for ice while a chest has some.
+- **It leaves alone what you say.** Point at a chest, or at two corners of an area, and golems [sort around it](docs/sorting.md#leave-alone).
 - **Every chest in reach**, any within 32 blocks out and 8 up or down.
 
 ## Programs

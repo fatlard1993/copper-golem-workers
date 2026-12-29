@@ -32,13 +32,14 @@ public class Main implements ModInitializer {
 	public void onInitialize() {
 		justfatlard.pandorical.api.PandoricalApi.commandHelp().describe("/golem", "Give the copper golem you are looking at a program, and share programs with other players");
 		// What a golem keeps, registered before any world loads so saved golems read back.
-		List.of(Owners.OWNER, Ledger.LEDGER, Programs.PROGRAM, Possession.STASH, Library.LIBRARY, Shelf.SHELF);
+		List.of(Owners.OWNER, Ledger.LEDGER, Programs.PROGRAM, Possession.STASH, Library.LIBRARY, Shelf.SHELF, LeftAlone.LEFT_ALONE);
 		Owners.register();
 		ServerLifecycleEvents.SERVER_STARTED.register(Likeness::rebuild);
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> Likeness.rebuild(server));
 		GolemCommand.register();
 		Possession.register();
 		ProgramScreen.register();
+		Marking.register();
 		Library.register();
 		Sharing.register();
 		Rods.register();

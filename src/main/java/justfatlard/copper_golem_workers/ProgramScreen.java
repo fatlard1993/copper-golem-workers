@@ -40,7 +40,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Save keeps the program in the player's library, and every golem of theirs running it takes the
  * new text; Run gives it to the golem the screen was opened from. Sort can be read and copied, never
- * changed. Edits to several programs are held until the screen closes, so moving between them loses
+ * changed; under its steps is what golems are told to {@link LeftAlone leave alone}. Edits to several programs are held until the screen closes, so moving between them loses
  * nothing either.
  *
  * <p>Typing changes the draft without drawing the screen again, which would take the keyboard away
@@ -263,7 +263,13 @@ public final class ProgramScreen {
 
 	/** Whether the next block this player clicks goes into a place box rather than being used. */
 	public static boolean pointing(ServerPlayer player) {
-		return POINTING.containsKey(player.getUUID());
+		return POINTING.containsKey(player.getUUID()) || Marking.marking(player);
+	}
+
+	/** The golem whose list of what is left alone is on this player's screen; null when it is not. */
+	static @Nullable CopperGolem listingLeftAlone(ServerPlayer player) {
+		Editing editing = EDITING.get(player.getUUID());
+		return editing == null || !Library.SORT_ID.equals(editing.selected) ? null : golem(player, editing);
 	}
 
 	/** The lines of the program on this player's screen, as edited. */
@@ -307,13 +313,16 @@ public final class ProgramScreen {
 	}
 
 	private static void reopen(ServerPlayer player, Pointing pointing, String said) {
-		Editing editing = pointing.editing();
-		editing.selected = pointing.program();
+		reopen(player, pointing.editing(), pointing.program(), said, "Go back to the golem and open its programs to save it.");
+	}
+
+	private static void reopen(ServerPlayer player, Editing editing, UUID program, String said, String fromAfar) {
+		editing.selected = program;
 		editing.said = said;
 		editing.screenId = null;
 		if (golem(player, editing) == null) {
 			PARKED.put(player.getUUID(), editing);
-			player.sendSystemMessage(Component.literal(said + ". Go back to the golem and open its programs to save it."));
+			player.sendSystemMessage(Component.literal(said + ". " + fromAfar));
 			return;
 		}
 		EDITING.put(player.getUUID(), editing);
@@ -443,6 +452,8 @@ public final class ProgramScreen {
 				.prop(ComponentType.PROP_BACKGROUND, COPPER).prop(ComponentType.PROP_BORDER, "flat")
 				.prop(ComponentType.PROP_BORDER_COLOR, COPPER).build());
 		}
+		List<LeftAlone.Entry> leftAlone = current.isSort() ? LeftAlone.of((ServerLevel) golem.level(), golem) : List.of();
+		if (current.isSort()) leftAlone(rowDefs, lines.size(), leftAlone, player, golem);
 		int listY = y;
 		y += rows * ROW + 4;
 
@@ -478,9 +489,13 @@ public final class ProgramScreen {
 				over.add(choices.get(i).bounds(PAD + (i % perRow2) * (w + 2), y + (i / perRow2) * (BUTTON + 2), w, BUTTON));
 			}
 			y += rowsOfSix(choices.size()) * (BUTTON + 2);
+		} else if (current.isSort()) {
+			over.add(button("leave:chest", PAD, y, 50, BUTTON, "A chest", "Leave a chest alone: the screen closes, and you right-click it. Golems then neither take from it nor put in it. Sneak to cancel"));
+			over.add(button("leave:area", PAD + 52, y, 50, BUTTON, "An area", "Leave an area alone, its chests and what lies on its floor: the screen closes, and you right-click two opposite corners, one at the bottom and one at the top. Sneak to cancel"));
+			over.add(text("readonly", PAD + 108, y + 5, "Built in: copy it to change its steps.", FAINT));
+			y += BUTTON + 2;
 		} else if (readOnly) {
-			over.add(text("readonly", PAD, y + 4, current.shared != null ? "Shared by " + current.shared.authorName() + ": copy it to make one you can change."
-				: "Built in: copy it to make one you can change.", FAINT));
+			over.add(text("readonly", PAD, y + 4, "Shared by " + current.shared.authorName() + ": copy it to make one you can change.", FAINT));
 			y += BUTTON + 2;
 		} else if (editing.view == View.BLOCKS) {
 			// Rows of six: any more to a row and "repeat" or "place on" no longer fits its button.
@@ -518,7 +533,7 @@ public final class ProgramScreen {
 		ScreenBuilder screen = new ScreenBuilder(TYPE).title("Programs").pauseGame(false).size(WIDTH, y);
 		screen.panel("dialog", 0, 0, WIDTH, y, Map.of(ComponentType.PROP_BORDER, "beveled"));
 		for (ComponentBuilder component : over) screen.component(component);
-		int total = Math.max(lines.size(), 1);
+		int total = Math.max(lines.size(), 1) + (current.isSort() ? 1 + leftAlone.size() : 0);
 		screen.scrollPanel("rows", PAD, listY, INNER, rows * ROW, Map.of(
 			ComponentType.PROP_ITEM_HEIGHT, String.valueOf(ROW),
 			ComponentType.PROP_VISIBLE_ITEMS, String.valueOf(rows),
@@ -528,6 +543,19 @@ public final class ProgramScreen {
 			ComponentType.PROP_BACKGROUND, "#30000000"), rowDefs);
 		editing.screenId = screen.screenId();
 		PandoricalApi.screens().open(player, screen.build());
+	}
+
+	/** Under Sort's steps, from row {@code at}: a heading, then a row for each thing left alone. */
+	private static void leftAlone(List<ComponentDef> rows, int at, List<LeftAlone.Entry> entries, ServerPlayer player, CopperGolem golem) {
+		rows.add(text("left-alone", 6, at * ROW + 7, entries.isEmpty() ? "Leave alone: nothing yet, so every chest in reach is sorted" : "Leave alone:", INK).build());
+		for (LeftAlone.Entry entry : entries) {
+			int y = ++at * ROW;
+			boolean may = LeftAlone.mayRemove(player, entry);
+			rows.add(text("left:" + entry.id(), 12, y + 7, LeftAlone.describe((ServerLevel) golem.level(), entry, golem), INK)
+				.prop(ComponentType.PROP_WRAP_WIDTH, String.valueOf(LINE - 32)).prop(ComponentType.PROP_MAX_LINES, "1").build());
+			rows.add(button("unleave:" + entry.id(), LINE - 16, y + 2, 15, BUTTON, "✕", may ? "Let golems sort here again. Added by " + entry.makerName()
+				: "Added by " + entry.makerName() + ": only they or an operator can remove it").prop(ComponentType.PROP_ENABLED, String.valueOf(may)).build());
+		}
 	}
 
 	private static int rowsOfSix(int buttons) {
@@ -902,6 +930,29 @@ public final class ProgramScreen {
 				POINTING.put(player.getUUID(), new Pointing(editing, current.id, number(parts[1], -1), number(parts[2], -1),
 					player.level().getGameTime() + POINT_TICKS));
 				player.sendOverlayMessage(Component.literal("Right-click the block for this step. Sneak to keep it as it is."));
+			}
+			case "leave" -> {
+				if (!current.isSort()) return;
+				PandoricalApi.screens().close(player, editing.screenId);
+				EDITING.remove(player.getUUID());
+				Marking.start(player, golem, parts[1].equals("area"), (marker, said) -> {
+					// The step rows come first: scrolled past them, what was just added is in sight.
+					editing.scroll = current.draft.lines().size();
+					reopen(marker, editing, Library.SORT_ID, said, "Go back to the golem and open its programs to see the list.");
+				});
+			}
+			case "unleave" -> {
+				ServerLevel level = (ServerLevel) golem.level();
+				LeftAlone.Entry entry = null;
+				try {
+					entry = LeftAlone.find(level, UUID.fromString(parts[1]));
+				} catch (IllegalArgumentException ignored) {
+				}
+				if (entry != null && LeftAlone.mayRemove(player, entry)) {
+					LeftAlone.remove(level, entry.id());
+					editing.said = "Golems sort there again";
+				}
+				show(player);
 			}
 			case "as" -> {
 				int at = number(parts[1], -1);
