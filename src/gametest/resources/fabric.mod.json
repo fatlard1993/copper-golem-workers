@@ -11,6 +11,8 @@
 			"justfatlard.copper_golem_workers.gametest.SmokeTest",
 			"justfatlard.copper_golem_workers.gametest.SortsFarAndRemembers",
 			"justfatlard.copper_golem_workers.gametest.HomelessItems",
+			"justfatlard.copper_golem_workers.gametest.SweepsTheFloor",
+			"justfatlard.copper_golem_workers.gametest.KeepsIceBoxes",
 			"justfatlard.copper_golem_workers.gametest.OwnersLocks",
 			"justfatlard.copper_golem_workers.gametest.ProgramsRun",
 			"justfatlard.copper_golem_workers.gametest.PossessionRecords",

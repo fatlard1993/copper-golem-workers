@@ -66,6 +66,9 @@ dependencies {
 	// what stackz changes. It is on the tests' runtime to check a whole stackz stack moves.
 	def stackz = siblingJar("../stackz/gradle.properties", false)
 	if (stackz != null) gametestRuntimeOnly files(stackz)
+	// Nor Lets Cook: its ice box is known by a block tag, and asked what it takes.
+	def letsCook = siblingJar("../lets-cook/gradle.properties", false)
+	if (letsCook != null) gametestRuntimeOnly files(letsCook)
 
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"

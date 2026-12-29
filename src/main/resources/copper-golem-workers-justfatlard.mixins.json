@@ -11,6 +11,7 @@
 		"CopperGolemStatueBlockEntityMixin",
 		"DoorBlockMixin",
 		"ItemEntityMixin",
+		"ItemEntityAccess",
 		"PackMixin",
 		"ServerPlayerMixin",
 		"WeatheringCopperGolemStatueBlockMixin"

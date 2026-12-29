@@ -12,6 +12,8 @@ The copper golem's sorting is a good idea done blind. It opens a chest before it
 - **Whole stacks**, as big as the copper chest holds.
 - **Things go beside their kind**: oak planks to the spruce planks, polished andesite to the andesite.
 - **No jams.** An item with nowhere at all to go goes back to the copper chest, so the rest still gets sorted.
+- **It tidies up**: what is left lying on the floor is put away too.
+- **It keeps ice boxes**, with [Lets Cook](https://github.com/fatlard1993/lets-cook) installed: food goes in them first, and they never want for ice while a chest has some.
 - **Every chest in reach**, any within 32 blocks out and 8 up or down.
 
 ## Programs
@@ -49,7 +51,7 @@ Server-side, beside [Fabric API](https://modrinth.com/mod/fabric-api) and [Pando
 
 ### For datapacks
 
-Where a golem takes from and puts into are block tags: `copper-golem-workers-justfatlard:sources` (copper chests) and `copper-golem-workers-justfatlard:destinations` (chests and trapped chests). Add barrels, or anything else with an inventory.
+Where a golem takes from and puts into are block tags: `copper-golem-workers-justfatlard:sources` (copper chests) and `copper-golem-workers-justfatlard:destinations` (chests and trapped chests). Add barrels, or anything else with an inventory. `copper-golem-workers-justfatlard:ice_boxes` is what it keeps food and ice in, and the item tag `copper-golem-workers-justfatlard:not_for_ice_boxes` is food it does not put there first.
 
 ### License
 

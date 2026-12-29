@@ -32,6 +32,7 @@ runs programs, NPCs included. This mod is the golem's side of it.
 | `Library` | a player's programs (saved on the player), Sort built in, and the limit setting |
 | `Programs` | the program a golem runs (its own copy, by id, so it works while its owner is away), keeping it current, and why its last run failed |
 | `Rods` | the program's colour on the knob of the golem's rod, as a Pandorical overlay |
+| `IceBoxes` | what a sorting golem keeps in an ice box: which food goes there first, how much ice, and when it is low |
 | `GolemWorker` | the golem as Pandorical's runner drives it: walking and looking by its brain, resting by the brain's cooldown, sorting by `Sorting`, vanilla's chest animations, its copper words |
 | `Hands` | what only the golem's own navigation answers: how far a path gets it, and standing still |
 | `Possession` | becoming the golem to record a program |
