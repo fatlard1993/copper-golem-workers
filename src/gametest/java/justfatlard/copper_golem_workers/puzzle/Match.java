@@ -21,7 +21,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /** A match of the golem puzzles really being played, in its own arena, for the tests that need the game round a room. */
-final class Match {
+public final class Match {
 	private Match() {}
 
 	/** Into a match by the command, at a level, and beside its first golem; the room it is played in. */
@@ -65,7 +65,7 @@ final class Match {
 			new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
 	}
 
-	static ServerPlayer somebodyElse(MinecraftServer server, String name) {
+	public static ServerPlayer somebodyElse(MinecraftServer server, String name) {
 		var profile = new com.mojang.authlib.GameProfile(UUID.randomUUID(), name);
 		ServerPlayer player = new ServerPlayer(server, server.overworld(), profile, net.minecraft.server.level.ClientInformation.createDefault());
 		var link = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
