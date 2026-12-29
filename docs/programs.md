@@ -6,7 +6,7 @@ A golem can do more than sort. Give it a program and it runs that instead, step 
 
 **Press Record in your golem's programs and you become it** for a minute: its size, its reach, holding only what it holds. Everything you do is written down as a step: open a container to take its first stack or put yours, throw what you hold with the drop key, place, break, use a button or lever, step on a pressure plate. Waiting, choosing, picking things up, using an item on a creature and trading are not shown but written in after, and a click that cannot be shown says so. Hold sneak to finish, and you are back where you stood with everything you had, looking at what you showed it: a new program, its steps ready to change, run or build on. Your things are kept safe meanwhile, even through a crash: you get them back, where you stood, the next time you join, once nothing is holding you at the spawn ([Spawn Lock](https://github.com/fatlard1993/spawn-lock)'s password, say).
 
-On a client without the program screen, sneaking and right-clicking your own golem with an empty hand becomes it straight away, and what you showed it comes back in chat.
+On a game that cannot show the program screen, sneaking and right-clicking your own golem with an empty hand becomes it straight away, and what you showed it comes back in chat.
 
 ### Your programs
 

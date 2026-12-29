@@ -48,7 +48,7 @@ With [PvP Dimensions](https://github.com/fatlard1993/pvp-dimensions) installed, 
 
 ### Installing
 
-Server-side, beside [Fabric API](https://modrinth.com/mod/fabric-api) and [Pandorical](https://github.com/fatlard1993/pandorical). [PvP Dimensions](https://github.com/fatlard1993/pvp-dimensions), where installed, plays the golem puzzles. Players need nothing installed for golems to sort and run programs, given by command or by Record; the program screen needs Pandorical on the player's side. Development notes are in [DEVELOPMENT.md](DEVELOPMENT.md).
+Server-side, beside [Fabric API](https://modrinth.com/mod/fabric-api) and [Pandorical](https://github.com/fatlard1993/pandorical). [PvP Dimensions](https://github.com/fatlard1993/pvp-dimensions), where installed, plays the golem puzzles. Players need Pandorical on their own game as well: a server running it turns away a Java game without it. The program screen is drawn by it; programs can be given by command or by Record too. Development notes are in [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ### For datapacks
 
