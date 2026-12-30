@@ -133,6 +133,8 @@ public final class Sorting extends TransportItemsBetweenContainers {
 	private int openTicks;
 	private int walkTicks;
 	private int visits;
+	/** It got to none of those it looked for a way to this tick, and there are others. */
+	private boolean moreToTry;
 	private @Nullable GlobalPos takenFrom;
 	private final Map<GlobalPos, Long> passOver = new HashMap<>();
 	private final Set<GlobalPos> tookNone = new HashSet<>();
@@ -223,8 +225,10 @@ public final class Sorting extends TransportItemsBetweenContainers {
 			}
 		}
 		if (this.target == null) {
+			this.moreToTry = false;
 			this.target = this.choose(level, golem, now);
 			if (this.target == null) {
+				if (this.moreToTry) return;
 				if (program != null && this.runner != null) this.runner.stepFailed(level, "there was nowhere to sort what it held");
 				else body.getBrain().setMemory(MemoryModuleType.TRANSPORT_ITEMS_COOLDOWN_TICKS, COOLDOWN);
 				return;
@@ -273,20 +277,27 @@ public final class Sorting extends TransportItemsBetweenContainers {
 		return found;
 	}
 
-	/** Every ice box in reach a golem can get to, where one of them is low on ice; and otherwise none. */
-	private List<Container> thirsty(ServerLevel level, CopperGolem golem, long now) {
+	/** @param boxes those in range, the first of them low on ice and known to have a way to it; or none
+	 *  @param looked how many ways it looked for to find that one */
+	private record Thirsty(List<Container> boxes, int looked) {
+		static final Thirsty NONE = new Thirsty(List.of(), 0);
+	}
+
+	private Thirsty thirsty(ServerLevel level, CopperGolem golem, long now) {
 		List<Candidate> boxes = this.about(level, golem, IceBoxes.BLOCKS);
-		if (boxes.stream().noneMatch(c -> IceBoxes.isLow((Container) c.blockEntity))) return List.of();
+		if (boxes.stream().noneMatch(c -> IceBoxes.isLow((Container) c.blockEntity))) return Thirsty.NONE;
 		int tried = 0;
 		for (Candidate c : boxes) {
 			if (!IceBoxes.isLow((Container) c.blockEntity)) continue;
 			if (tried++ >= PATHS_PER_TICK) break;
 			if (Hands.canGetTo(level, golem, c.blockEntity.getBlockPos(), c.blockEntity.getBlockState())) {
-				return boxes.stream().filter(each -> !this.passOver.containsKey(each.key)).map(each -> (Container) each.blockEntity).toList();
+				boxes.remove(c);
+				boxes.addFirst(c);
+				return new Thirsty(boxes.stream().filter(each -> !this.passOver.containsKey(each.key)).map(each -> (Container) each.blockEntity).toList(), tried);
 			}
 			this.passOver.put(c.key, now + PASS_OVER_FOR);
 		}
-		return List.of();
+		return Thirsty.NONE;
 	}
 
 	private static boolean helps(List<Container> boxes, ItemStack ice) {
@@ -296,7 +307,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 	/** Where to get ice for a box low on it: a chest it remembers ice in, or one it has not looked in. */
 	private @Nullable Target fetchIce(ServerLevel level, CopperGolem golem, long now) {
 		this.passOver.values().removeIf(until -> until <= now);
-		List<Container> boxes = this.thirsty(level, golem, now);
+		List<Container> boxes = this.thirsty(level, golem, now).boxes;
 		if (boxes.isEmpty()) return null;
 		List<Candidate> chests = new ArrayList<>(this.about(level, golem, Main.DESTINATIONS));
 		chests.addAll(this.about(level, golem, Main.SOURCES));
@@ -310,16 +321,35 @@ public final class Sorting extends TransportItemsBetweenContainers {
 		return this.firstReachable(level, golem, known, Job.FETCH_ICE, now);
 	}
 
-	/** As much ice as the boxes in reach are short of, and no more. */
+	/**
+	 * As much ice as the boxes it can get to are short of, and no more. It looks for a way to few enough of
+	 * them that it may take too little, and come back.
+	 */
 	private void takeIce(ServerLevel level, CopperGolem golem, Target at, long now) {
 		Container container = containerOf(golem, at);
-		List<Container> boxes = this.thirsty(level, golem, now);
-		int slot = Containers.firstSlot(container, stack -> helps(boxes, stack));
+		Thirsty thirsty = this.thirsty(level, golem, now);
+		List<Container> boxes = thirsty.boxes;
+		// For the box it is sure of, before one it may have no way to.
+		int slot = boxes.isEmpty() ? -1 : Containers.firstSlot(container, stack -> IceBoxes.wants(boxes.getFirst(), stack) > 0);
+		if (slot < 0) slot = Containers.firstSlot(container, stack -> helps(boxes, stack));
 		if (slot >= 0) {
 			ItemStack ice = container.getItem(slot);
-			int needed = boxes.stream().mapToInt(box -> IceBoxes.wants(box, ice)).sum();
-			this.nowHolds(golem, container.removeItem(slot, Math.min(needed, ice.getCount())), at.key());
-			container.setChanged();
+			int needed = IceBoxes.wants(boxes.getFirst(), ice);
+			int looked = thirsty.looked;
+			for (Container box : boxes.subList(1, boxes.size())) {
+				if (needed >= ice.getCount() || looked >= PATHS_PER_TICK) break;
+				int wants = IceBoxes.wants(box, ice);
+				if (wants == 0) continue;
+				looked++;
+				BlockEntity there = (BlockEntity) box;
+				if (Hands.canGetTo(level, golem, there.getBlockPos(), there.getBlockState())) needed += wants;
+			}
+			if (needed > 0) {
+				this.nowHolds(golem, container.removeItem(slot, Math.min(needed, ice.getCount())), at.key());
+				container.setChanged();
+			} else {
+				this.passOver.put(at.key(), now + PASS_OVER_FOR);
+			}
 		}
 		Ledger.look(golem, at.key(), container, now);
 	}
@@ -437,7 +467,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 			}
 			case RETURN -> ContainerInteractionState.PLACE_ITEM;
 			case FETCH_ICE -> {
-				List<Container> boxes = this.thirsty(level, golem, now);
+				List<Container> boxes = this.thirsty(level, golem, now).boxes;
 				yield Containers.firstSlot(container, stack -> helps(boxes, stack)) >= 0
 					? ContainerInteractionState.PICKUP_ITEM : ContainerInteractionState.PICKUP_NO_ITEM;
 			}
@@ -502,6 +532,7 @@ public final class Sorting extends TransportItemsBetweenContainers {
 				this.visits++;
 				return put;
 			}
+			if (this.moreToTry) return null;
 		}
 		// Nowhere for it: back where it came from first, or any copper chest with room.
 		List<Candidate> back = new ArrayList<>(this.scan(level, golem, Main.SOURCES));
@@ -583,13 +614,14 @@ public final class Sorting extends TransportItemsBetweenContainers {
 	private @Nullable Target firstReachable(ServerLevel level, CopperGolem golem, List<Candidate> candidates, Job job, long now) {
 		int tried = 0;
 		for (Candidate c : candidates) {
-			if (tried++ >= PATHS_PER_TICK) break;
+			if (tried++ >= PATHS_PER_TICK) {
+				this.moreToTry = true;
+				break;
+			}
 			TransportItemTarget at = TransportItemTarget.tryCreatePossibleTarget(c.blockEntity, level);
-			if (at == null) continue;
-			Target target = new Target(c.key, at, job);
-			if (Hands.canGetTo(level, golem, target.pos(), target.at().state())) {
+			if (at != null && Hands.canGetTo(level, golem, at.pos(), at.state())) {
 				this.walkTicks = 0;
-				return target;
+				return new Target(c.key, at, job);
 			}
 			this.passOver.put(c.key, now + PASS_OVER_FOR);
 		}
