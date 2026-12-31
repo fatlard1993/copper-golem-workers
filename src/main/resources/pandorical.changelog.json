@@ -4,6 +4,9 @@
 		"Copper golems sort properly, remembering which chest holds what. Become one for a minute and show it a job, and it does that job instead: a tree farm, a sheep shearer, a shopkeeper, a guard."
 	],
 	"versions": {
+		"1.5.1": [
+			"A sorting golem takes no ice for ice boxes it cannot get to, and looks past chests behind a wall for one it can reach."
+		],
 		"1.5.0": [
 			"Tell sorting golems to leave a chest or an area alone: open a golem's program screen, choose Sort, and point at it. Every golem heeds the list.",
 			"Sorting golems pick up what has lain on the floor for ten seconds. With Lets Cook they put food in ice boxes first, and keep the boxes in ice.",
