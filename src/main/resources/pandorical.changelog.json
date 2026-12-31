@@ -4,6 +4,9 @@
 		"Copper golems sort properly, remembering which chest holds what. Become one for a minute and show it a job, and it does that job instead: a tree farm, a sheep shearer, a shopkeeper, a guard."
 	],
 	"versions": {
+		"1.5.2": [
+			"A golem clicked right after you give it a program in a puzzle does what you clicked for."
+		],
 		"1.5.1": [
 			"A sorting golem takes no ice for ice boxes it cannot get to, and looks past chests behind a wall for one it can reach."
 		],
