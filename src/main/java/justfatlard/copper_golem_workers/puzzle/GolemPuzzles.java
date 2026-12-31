@@ -17,6 +17,7 @@ import justfatlard.pvp_dimensions.api.ArenaGame;
 import justfatlard.pvp_dimensions.api.GameRun;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.core.BlockPos;
@@ -76,6 +77,17 @@ public final class GolemPuzzles implements ArenaGame {
 
 	public GolemPuzzles() {
 		Possession.ENDED.register(this::shown);
+		// A run is told of its game once a second, and a click made in that second would be put back with the room.
+		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			for (State state : states.values()) {
+				try {
+					takeUpPrograms(state);
+				} catch (RuntimeException e) {
+					// As the match itself does with a game that fails: one broken room is no reason to stop the server.
+					Main.LOGGER.error("A golem puzzle could not take up a new program", e);
+				}
+			}
+		});
 		// The next world opened numbers its matches from the start again.
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			states.clear();
@@ -183,11 +195,6 @@ public final class GolemPuzzles implements ArenaGame {
 		for (ServerPlayer player : run.players()) {
 			if (Puzzles.shutIn(room(run), player)) setDown(run, puzzle(state.level), player);
 		}
-		if (givenAnother(run, state)) {
-			putBack(run, state);
-			for (ServerPlayer player : run.players()) say(player, "A new program: the room is back as it was", BRIEFLY);
-			return;
-		}
 		Puzzles.Puzzle puzzle = puzzle(state.level);
 		if (!puzzle.solved().holds(room(run), run.players())) {
 			state.heldFor = 0;
@@ -257,6 +264,14 @@ public final class GolemPuzzles implements ArenaGame {
 			}
 			return;
 		}
+	}
+
+	/** A golem given another program starts on the room as the level builds it, not as the last one left it. */
+	private void takeUpPrograms(State state) {
+		GameRun run = state.run;
+		if (run == null || state.solved || run.players().isEmpty() || room(run).golems().stream().anyMatch(Possession::isPossessed) || !givenAnother(run, state)) return;
+		putBack(run, state);
+		for (ServerPlayer player : run.players()) say(player, "A new program: the room is back as it was", BRIEFLY);
 	}
 
 	/** Whether a golem has a program it had not when last asked; one not seen before is only remembered. */

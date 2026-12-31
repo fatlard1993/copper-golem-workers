@@ -28,6 +28,7 @@ import static justfatlard.copper_golem_workers.puzzle.Match.check;
  * No one wrong move leaves a level that cannot be won: the player's hands take nothing from the golem or
  * the floor and hurt nothing, the golem cannot be made a statue, nobody is left shut in the pen, and an
  * emerald spent on half a trade is back in the player's hand with the next program given, beside whatever is their own.
+ * A golem clicked as soon as it has its program does what it was clicked for.
  */
 public final class NothingSpoilsARoom implements FabricClientGameTest {
 	/** Every way found to spoil a room, told together: one does not hide the next. */
@@ -35,6 +36,7 @@ public final class NothingSpoilsARoom implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		this.spoiled.clear();
 		Smoke.run(context, "copper-golem-workers-justfatlard", session -> {
 			Room shearing = Match.play(session, 6);
 			ask(session, server -> {
@@ -68,8 +70,7 @@ public final class NothingSpoilsARoom implements FabricClientGameTest {
 				session.player().teleportTo(inside.getX() + 0.5, inside.getY(), inside.getZ() + 0.5);
 				return null;
 			});
-			session.waitTicks(40);
-			unless(ask(session, server -> !Puzzles.shutIn(pen, session.player())), "a player is left shut in the pen");
+			unless(Match.waitFor(session, 1200, () -> !Puzzles.shutIn(pen, session.player())) >= 0, "a player is left shut in the pen");
 			leave(session);
 
 			Room shop = Match.play(session, 8);
@@ -81,16 +82,7 @@ public final class NothingSpoilsARoom implements FabricClientGameTest {
 				return golem;
 			});
 			session.waitTicks(60);
-			ask(session, server -> {
-				ServerPlayer player = session.player();
-				player.closeContainer();
-				player.teleportTo(keeper.getX(), keeper.getY(), keeper.getZ() + 1.5);
-				int slot = java.util.stream.IntStream.range(0, 9).filter(i -> player.getInventory().getItem(i).is(Items.EMERALD)).findFirst().orElse(-1);
-				check(slot >= 0, "the level gave no emerald");
-				player.getInventory().setSelectedSlot(slot);
-				UseEntityCallback.EVENT.invoker().interact(player, player.level(), InteractionHand.MAIN_HAND, keeper, null);
-				return null;
-			});
+			trade(session, keeper);
 			check(Match.waitFor(session, 600, () -> shop.count(3, 2, Items.EMERALD) == 1) >= 0, "the emerald was never spent, so this proves nothing");
 			ask(session, server -> {
 				Programs.assign(keeper, Program.parse(Puzzles.ALL.get(7).answers().getFirst()).program());
@@ -104,9 +96,33 @@ public final class NothingSpoilsARoom implements FabricClientGameTest {
 				unless(Programs.of(keeper).text().contains("give diamond"), "the golem lost the program it was just given");
 				return null;
 			});
+
+			ask(session, server -> {
+				Programs.assign(keeper, Program.parse(Puzzles.ALL.get(7).answers().getFirst() + "\nwait 5").program());
+				return null;
+			});
+			session.waitTicks(1);
+			trade(session, keeper);
+			unless(Match.waitFor(session, 1200, () -> justfatlard.pvp_dimensions.arena.Levels.solved(session.player(), GolemPuzzles.ID) >= 8) >= 0,
+				"a trade begun as soon as the golem has its program is never finished: the emerald is " + ask(session, server ->
+					session.player().getInventory().contains(stack -> stack.is(Items.EMERALD)) ? "back in the player's hand" : "gone"));
 			check(this.spoiled.isEmpty(), "a room can be spoiled: " + this.spoiled);
 		});
 		System.out.println("[copper-golem-workers test] PASSED NothingSpoilsARoom");
+	}
+
+	/** The golem right-clicked, from beside it, with the level's emerald. */
+	private static void trade(Smoke.Session session, CopperGolem keeper) {
+		ask(session, server -> {
+			ServerPlayer player = session.player();
+			player.closeContainer();
+			player.teleportTo(keeper.getX(), keeper.getY(), keeper.getZ() + 1.5);
+			int slot = java.util.stream.IntStream.range(0, 9).filter(i -> player.getInventory().getItem(i).is(Items.EMERALD)).findFirst().orElse(-1);
+			check(slot >= 0, "the level gave no emerald");
+			player.getInventory().setSelectedSlot(slot);
+			UseEntityCallback.EVENT.invoker().interact(player, player.level(), InteractionHand.MAIN_HAND, keeper, null);
+			return null;
+		});
 	}
 
 	private void unless(boolean holds, String spoils) {
