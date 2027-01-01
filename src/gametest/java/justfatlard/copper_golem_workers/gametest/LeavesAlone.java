@@ -223,7 +223,9 @@ public final class LeavesAlone implements FabricClientGameTest {
 	private static void open(Smoke.Session session, CopperGolem golem) {
 		Kit.ask(session, server -> {
 			ServerPlayer player = session.player();
-			player.teleportTo(golem.getX(), golem.getY(), golem.getZ() + 1.5);
+			// Hovering: standing by the golem, they pick up whatever it was standing beside.
+			player.setNoGravity(true);
+			player.teleportTo(golem.getX(), golem.getY() + 4, golem.getZ() + 1.5);
 			ProgramScreen.open(player, golem);
 			return null;
 		});
